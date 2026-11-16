@@ -1,0 +1,1168 @@
+{
+ "cases": [
+  {
+   "name": "nested-inline",
+   "xhtml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><title>t</title></head><body><p>ab<span>c<b>de</b>f</span>g<i>h</i></p></body></html>",
+   "points": [
+    {
+     "block_path": "/p",
+     "char_offset": 0,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text().0"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 1,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 1,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text().1"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 2,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p/span",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/span/text().0"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 3,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p/span/b",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/span/b/text().0"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 4,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p/span/b",
+      "text": 1,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/span/b/text().1"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 5,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p/span",
+      "text": 2,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/span/text()[2].0"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 6,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 2,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text()[2].0"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 7,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p/i",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/i/text().0"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 8,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p/i",
+      "text": 1,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/i/text().1"
+    }
+   ]
+  },
+  {
+   "name": "repeated-siblings",
+   "xhtml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><title>t</title></head><body><div><p>a</p><p>b<i>x</i><i>y</i>c</p><p>d</p></div></body></html>",
+   "points": [
+    {
+     "block_path": "/div/p[1]",
+     "char_offset": 0,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/div/p[1]",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/div/p[1]/text().0"
+    },
+    {
+     "block_path": "/div/p[1]",
+     "char_offset": 1,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/div/p[1]",
+      "text": 1,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/div/p[1]/text().1"
+    },
+    {
+     "block_path": "/div/p[2]",
+     "char_offset": 0,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/div/p[2]",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/div/p[2]/text().0"
+    },
+    {
+     "block_path": "/div/p[2]",
+     "char_offset": 1,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/div/p[2]/i[1]",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/div/p[2]/i[1]/text().0"
+    },
+    {
+     "block_path": "/div/p[2]",
+     "char_offset": 2,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/div/p[2]/i[2]",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/div/p[2]/i[2]/text().0"
+    },
+    {
+     "block_path": "/div/p[2]",
+     "char_offset": 3,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/div/p[2]",
+      "text": 2,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/div/p[2]/text()[2].0"
+    },
+    {
+     "block_path": "/div/p[2]",
+     "char_offset": 4,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/div/p[2]",
+      "text": 2,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/div/p[2]/text()[2].1"
+    },
+    {
+     "block_path": "/div/p[3]",
+     "char_offset": 0,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/div/p[3]",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/div/p[3]/text().0"
+    },
+    {
+     "block_path": "/div/p[3]",
+     "char_offset": 1,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/div/p[3]",
+      "text": 1,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/div/p[3]/text().1"
+    }
+   ]
+  },
+  {
+   "name": "whitespace-tails",
+   "xhtml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><title>t</title></head><body>\n  <div>\n    <p>a</p>\n    <p><b>x</b> <i>y</i></p>\n  </div>\n</body></html>",
+   "points": [
+    {
+     "block_path": "/div/p[1]",
+     "char_offset": 0,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/div/p[1]",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/div/p[1]/text().0"
+    },
+    {
+     "block_path": "/div/p[1]",
+     "char_offset": 1,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/div/p[1]",
+      "text": 1,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/div/p[1]/text().1"
+    },
+    {
+     "block_path": "/div/p[2]",
+     "char_offset": 0,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/div/p[2]/b",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/div/p[2]/b/text().0"
+    },
+    {
+     "block_path": "/div/p[2]",
+     "char_offset": 1,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/div/p[2]",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/div/p[2]/text().0"
+    },
+    {
+     "block_path": "/div/p[2]",
+     "char_offset": 2,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/div/p[2]/i",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/div/p[2]/i/text().0"
+    },
+    {
+     "block_path": "/div/p[2]",
+     "char_offset": 3,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/div/p[2]/i",
+      "text": 1,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/div/p[2]/i/text().1"
+    }
+   ]
+  },
+  {
+   "name": "astral",
+   "xhtml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><title>t</title></head><body><p>𝔊<em>a𝔊b</em>c</p></body></html>",
+   "points": [
+    {
+     "block_path": "/p",
+     "char_offset": 0,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text().0"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 1,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p/em",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/em/text().0"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 2,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p/em",
+      "text": 1,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/em/text().1"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 3,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p/em",
+      "text": 1,
+      "offset": 2
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/em/text().2"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 4,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 2,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text()[2].0"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 5,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 2,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text()[2].1"
+    }
+   ]
+  },
+  {
+   "name": "nbsp-bom",
+   "xhtml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><title>t</title></head><body><p>a b﻿c<span> </span></p></body></html>",
+   "points": [
+    {
+     "block_path": "/p",
+     "char_offset": 0,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text().0"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 1,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 1,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text().1"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 2,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 1,
+      "offset": 2
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text().2"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 3,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 1,
+      "offset": 3
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text().3"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 4,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 1,
+      "offset": 4
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text().4"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 5,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p/span",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/span/text().0"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 6,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p/span",
+      "text": 1,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/span/text().1"
+    }
+   ]
+  },
+  {
+   "name": "comment",
+   "xhtml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><title>t</title></head><body><p>a<!-- note -->b<!--x--><b>c</b></p><p><!--lead-->d</p></body></html>",
+   "points": [
+    {
+     "block_path": "/p[1]",
+     "char_offset": 0,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p[1]",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/p[1]/text().0"
+    },
+    {
+     "block_path": "/p[1]",
+     "char_offset": 1,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p[1]",
+      "text": 2,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/p[1]/text()[2].0"
+    },
+    {
+     "block_path": "/p[1]",
+     "char_offset": 2,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p[1]/b",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/p[1]/b/text().0"
+    },
+    {
+     "block_path": "/p[1]",
+     "char_offset": 3,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p[1]/b",
+      "text": 1,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/p[1]/b/text().1"
+    },
+    {
+     "block_path": "/p[2]",
+     "char_offset": 0,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p[2]",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/p[2]/text().0"
+    },
+    {
+     "block_path": "/p[2]",
+     "char_offset": 1,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p[2]",
+      "text": 1,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/p[2]/text().1"
+    }
+   ]
+  },
+  {
+   "name": "namespaced",
+   "xhtml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title>t</title></head><body><p epub:type=\"x\">a<m:math xmlns:m=\"http://www.w3.org/1998/Math/MathML\"><m:mi>x</m:mi><m:mi>y</m:mi></m:math>b</p></body></html>",
+   "points": [
+    {
+     "block_path": "/p",
+     "char_offset": 0,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text().0"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 1,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p/math/mi[1]",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/math/mi[1]/text().0"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 2,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p/math/mi[2]",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/math/mi[2]/text().0"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 3,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 2,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text()[2].0"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 4,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 2,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text()[2].1"
+    }
+   ]
+  },
+  {
+   "name": "no-namespace",
+   "xhtml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<html ><head><title>t</title></head><body><p>a<span>b</span></p></body></html>",
+   "points": [
+    {
+     "block_path": "/p",
+     "char_offset": 0,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text().0"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 1,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p/span",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/span/text().0"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 2,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p/span",
+      "text": 1,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/span/text().1"
+    }
+   ]
+  },
+  {
+   "name": "first-child-element",
+   "xhtml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><title>t</title></head><body><p><b>x</b>y<b>z</b></p></body></html>",
+   "points": [
+    {
+     "block_path": "/p",
+     "char_offset": 0,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p/b[1]",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/b[1]/text().0"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 1,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text().0"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 2,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p/b[2]",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/b[2]/text().0"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 3,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p/b[2]",
+      "text": 1,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/b[2]/text().1"
+    }
+   ]
+  },
+  {
+   "name": "same-tag-different-depths",
+   "xhtml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><title>t</title></head><body><div><p>a</p><div><p>b</p></div><p>c</p></div></body></html>",
+   "points": [
+    {
+     "block_path": "/div/p[1]",
+     "char_offset": 0,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/div/p[1]",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/div/p[1]/text().0"
+    },
+    {
+     "block_path": "/div/p[1]",
+     "char_offset": 1,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/div/p[1]",
+      "text": 1,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/div/p[1]/text().1"
+    },
+    {
+     "block_path": "/div/div/p",
+     "char_offset": 0,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/div/div/p",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/div/div/p/text().0"
+    },
+    {
+     "block_path": "/div/div/p",
+     "char_offset": 1,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/div/div/p",
+      "text": 1,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/div/div/p/text().1"
+    },
+    {
+     "block_path": "/div/p[2]",
+     "char_offset": 0,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/div/p[2]",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/div/p[2]/text().0"
+    },
+    {
+     "block_path": "/div/p[2]",
+     "char_offset": 1,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/div/p[2]",
+      "text": 1,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/div/p[2]/text().1"
+    }
+   ]
+  },
+  {
+   "name": "br",
+   "xhtml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><title>t</title></head><body><p>ab<br/>cd<br/><br/>e</p></body></html>",
+   "points": [
+    {
+     "block_path": "/p",
+     "char_offset": 0,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text().0"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 1,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 1,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text().1"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 2,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 2,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text()[2].0"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 3,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 2,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text()[2].1"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 4,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 3,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text()[3].0"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 5,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 3,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text()[3].1"
+    }
+   ]
+  },
+  {
+   "name": "entity-ref",
+   "xhtml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><title>t</title></head><body><p>x&#160;y&#x1D50A;z&amp;w</p></body></html>",
+   "points": [
+    {
+     "block_path": "/p",
+     "char_offset": 0,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text().0"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 1,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 1,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text().1"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 2,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 1,
+      "offset": 2
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text().2"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 3,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 1,
+      "offset": 3
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text().3"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 4,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 1,
+      "offset": 4
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text().4"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 5,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 1,
+      "offset": 5
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text().5"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 6,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 1,
+      "offset": 6
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text().6"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 7,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 1,
+      "offset": 7
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text().7"
+    }
+   ]
+  },
+  {
+   "name": "div-text-and-p",
+   "xhtml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><title>t</title></head><body><div>lead<p>in<i>n</i></p>tail</div><p>z</p></body></html>",
+   "points": [
+    {
+     "block_path": "/div/p",
+     "char_offset": 0,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/div/p",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/div/p/text().0"
+    },
+    {
+     "block_path": "/div/p",
+     "char_offset": 1,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/div/p",
+      "text": 1,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/div/p/text().1"
+    },
+    {
+     "block_path": "/div/p",
+     "char_offset": 2,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/div/p/i",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/div/p/i/text().0"
+    },
+    {
+     "block_path": "/div/p",
+     "char_offset": 3,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/div/p/i",
+      "text": 1,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/div/p/i/text().1"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 0,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text().0"
+    },
+    {
+     "block_path": "/p",
+     "char_offset": 1,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/p",
+      "text": 1,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/p/text().1"
+    }
+   ]
+  },
+  {
+   "name": "list-and-table",
+   "xhtml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><title>t</title></head><body><ul><li>a</li><li>b<span>c</span></li></ul><table><tr><td>d</td><td>e</td></tr></table></body></html>",
+   "points": [
+    {
+     "block_path": "/ul/li[1]",
+     "char_offset": 0,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/ul/li[1]",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/ul/li[1]/text().0"
+    },
+    {
+     "block_path": "/ul/li[1]",
+     "char_offset": 1,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/ul/li[1]",
+      "text": 1,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/ul/li[1]/text().1"
+    },
+    {
+     "block_path": "/ul/li[2]",
+     "char_offset": 0,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/ul/li[2]",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/ul/li[2]/text().0"
+    },
+    {
+     "block_path": "/ul/li[2]",
+     "char_offset": 1,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/ul/li[2]/span",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/ul/li[2]/span/text().0"
+    },
+    {
+     "block_path": "/ul/li[2]",
+     "char_offset": 2,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/ul/li[2]/span",
+      "text": 1,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/ul/li[2]/span/text().1"
+    },
+    {
+     "block_path": "/table/tr/td[1]",
+     "char_offset": 0,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/table/tr/td[1]",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/table/tr/td[1]/text().0"
+    },
+    {
+     "block_path": "/table/tr/td[1]",
+     "char_offset": 1,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/table/tr/td[1]",
+      "text": 1,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/table/tr/td[1]/text().1"
+    },
+    {
+     "block_path": "/table/tr/td[2]",
+     "char_offset": 0,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/table/tr/td[2]",
+      "text": 1,
+      "offset": 0
+     },
+     "xpointer": "/body/DocFragment[1]/body/table/tr/td[2]/text().0"
+    },
+    {
+     "block_path": "/table/tr/td[2]",
+     "char_offset": 1,
+     "location": {
+      "spine": 0,
+      "href": "x.xhtml",
+      "path": "/table/tr/td[2]",
+      "text": 1,
+      "offset": 1
+     },
+     "xpointer": "/body/DocFragment[1]/body/table/tr/td[2]/text().1"
+    }
+   ]
+  }
+ ]
+}
