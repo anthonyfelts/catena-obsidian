@@ -12,6 +12,10 @@ export interface VaultIO {
   write(path: string, data: string): Promise<void>;
   rename(a: string, b: string): Promise<void>;
   remove(path: string): Promise<void>;
+  /** Create `dir` and any missing parents; no-op if it exists. */
+  mkdir(dir: string): Promise<void>;
+  /** Atomic read-modify-write (Obsidian vault.process); returns the new text. */
+  process(path: string, fn: (old: string) => string): Promise<string>;
 }
 
 export class ForbiddenWrite extends Error {
@@ -185,9 +189,36 @@ export function normalizeVaultPath(path: string): string {
 const OVERRIDES_RE = /^_system\/books\/[^/]+\/overrides\.json$/;
 export const ALL_HIGHLIGHTS_BASE = "Highlights/All highlights.base";
 
-function notesTail(text: string): string | null {
-  const m = /^## Notes[ \t]*$/m.exec(text);
-  return m ? text.slice(m.index) : null;
+const FM_RE = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/;
+const KINDLE_RE = /^## Kindle note[ \t]*$/m;
+const NOTES_RE = /^## Notes[ \t]*$/m;
+
+/** Split off frontmatter, then cut out the `## Kindle note` section (heading + body). */
+function splitMutable(text: string): { rest: string; kindleAt: number } {
+  const fm = FM_RE.exec(text);
+  const body = fm ? text.slice(fm[0].length) : text;
+  const k = KINDLE_RE.exec(body);
+  if (!k) return { rest: body, kindleAt: -1 };
+  const after = body.slice(k.index + k[0].length);
+  const next = /\r?\n## /.exec(after);
+  const end = next ? k.index + k[0].length + next.index + 1 : body.length;
+  // when the section runs to a following heading, `end` points at that heading's line start
+  const finalEnd = next ? end + (after[next.index] === "\r" ? 1 : 0) : end;
+  return { rest: body.slice(0, k.index) + body.slice(finalEnd), kindleAt: k.index };
+}
+
+/** Throws unless only frontmatter and the Kindle-note section differ between old and next. */
+export function assertOnlyMutableChanged(path: string, old: string, next: string): void {
+  const o = splitMutable(old);
+  const n = splitMutable(next);
+  if (o.rest !== n.rest) throw new ForbiddenWrite(path, "transform changed text outside frontmatter and '## Kindle note'");
+  if (n.kindleAt >= 0 && n.kindleAt !== o.kindleAt) {
+    const m = NOTES_RE.exec(n.rest);
+    const canonical = m ? m.index : n.rest.length;
+    if (n.kindleAt !== canonical) {
+      throw new ForbiddenWrite(path, "'## Kindle note' heading may only be inserted directly before '## Notes' or at the end");
+    }
+  }
 }
 
 /** The only gateway through which the plugin writes to the vault. */
@@ -213,25 +244,30 @@ export class SafeWriter {
   async createNote(path: string, text: string): Promise<void> {
     const p = this.requireHighlightNote(path);
     if (await this.io.exists(p)) throw new ForbiddenWrite(path, "already exists");
+    await this.mkParent(p);
     await this.io.write(p, text);
     this.onWrite?.(p);
   }
 
+  private async mkParent(p: string): Promise<void> {
+    const i = p.lastIndexOf("/");
+    if (i > 0) await this.io.mkdir(p.slice(0, i));
+  }
+
   async updateHighlight(path: string, fn: (oldText: string) => string): Promise<void> {
     const p = this.requireHighlightNote(path);
-    const old = await this.io.read(p);
-    const next = fn(old);
-    if (notesTail(old) !== notesTail(next)) {
-      throw new ForbiddenWrite(path, "transform altered the '## Notes' section or what follows");
-    }
-    if (next === old) return;
-    await this.io.write(p, next);
+    await this.io.process(p, (old) => {
+      const next = fn(old);
+      assertOnlyMutableChanged(path, old, next);
+      return next;
+    });
     this.onWrite?.(p);
   }
 
   /** Create-only: writes Highlights/All highlights.base if absent; returns whether it wrote. */
   async createHighlightsBase(text: string): Promise<boolean> {
     if (await this.io.exists(ALL_HIGHLIGHTS_BASE)) return false;
+    await this.mkParent(ALL_HIGHLIGHTS_BASE);
     await this.io.write(ALL_HIGHLIGHTS_BASE, text);
     this.onWrite?.(ALL_HIGHLIGHTS_BASE);
     return true;

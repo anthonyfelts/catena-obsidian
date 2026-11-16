@@ -28,6 +28,11 @@ function memIO(extra: Record<string, string> = {}) {
     write: vi.fn(async (p: string, data: string) => { files.set(p, data); }),
     rename: vi.fn(async (a: string, b: string) => { files.set(b, files.get(a)!); files.delete(a); }),
     remove: vi.fn(async (p: string) => { files.delete(p); }),
+    dirs: new Set<string>(),
+    mkdir: vi.fn(async (d: string) => { io.dirs.add(d); }),
+    process: vi.fn(async (p: string, fn: (o: string) => string) => {
+      const next = fn(files.get(p)!); files.set(p, next); return next;
+    }),
   };
   return io;
 }
@@ -115,14 +120,46 @@ describe("SafeWriter", () => {
     await expect(w.createNote("Highlights/a.md", "again")).rejects.toBeInstanceOf(ForbiddenWrite);
     expect(io.files.get("Highlights/a.md")).toBe("hi");
   });
-  it("updateHighlight preserves the ## Notes tail byte-identically", async () => {
-    const io = memIO({ "Highlights/h.md": "---\na: 1\n---\nquote\n\n## Notes\nmine  \n\n- x\n" });
+  const upd = async (text: string, fn: (t: string) => string) => {
+    const io = memIO({ "Highlights/h.md": text });
+    const p = new SafeWriter(io).updateHighlight("Highlights/h.md", fn);
+    return { io, p };
+  };
+  const NOTE = "---\na: 1\n---\nquote\n\n## Kindle note\nold\n\n## Notes\nmine\n";
+  it("allows frontmatter-only and Kindle-body-only changes", async () => {
+    let r = await upd(NOTE, (t) => t.replace("a: 1", "a: 2")); await r.p;
+    expect(r.io.files.get("Highlights/h.md")).toContain("a: 2");
+    r = await upd(NOTE, (t) => t.replace("old", "new")); await r.p;
+    expect(r.io.files.get("Highlights/h.md")).toContain("new");
+  });
+  it("allows inserting Kindle heading before ## Notes, or at end when none", async () => {
+    await (await upd("quote\n\n## Notes\nmine\n", (t) => t.replace("## Notes", "## Kindle note\nk\n\n## Notes"))).p;
+    await (await upd("quote\n", (t) => t + "## Kindle note\nk")).p;
+  });
+  it("rejects owner-text edits, even without a ## Notes heading", async () => {
+    await expect((await upd(NOTE, (t) => t.replace("mine", "yours"))).p).rejects.toBeInstanceOf(ForbiddenWrite);
+    await expect((await upd("quote\n## My thoughts\nmine\n", (t) => t.replace("mine", "x"))).p).rejects.toBeInstanceOf(ForbiddenWrite);
+    await expect((await upd("quote\n", (t) => t.replace("quote", "q"))).p).rejects.toBeInstanceOf(ForbiddenWrite);
+    await expect((await upd("a\n## Notes\nx\n## Notes\ny\n", (t) => t.replace("y", "z"))).p).rejects.toBeInstanceOf(ForbiddenWrite);
+    await expect((await upd(NOTE, (t) => t.replace("## Notes", "## Other"))).p).rejects.toBeInstanceOf(ForbiddenWrite);
+  });
+  it("rejects a heading added earlier in the note", async () => {
+    await expect((await upd("quote\n\n## Notes\nmine\n", (t) => "## Kindle note\nk\n" + t)).p).rejects.toBeInstanceOf(ForbiddenWrite);
+    await expect((await upd(NOTE, (t) => t.replace("old", "old\n## Extra\nz"))).p).rejects.toBeInstanceOf(ForbiddenWrite);
+  });
+  it("runs the guard inside io.process and leaves file untouched on violation", async () => {
+    const r = await upd(NOTE, (t) => t.replace("mine", "yours"));
+    await expect(r.p).rejects.toBeInstanceOf(ForbiddenWrite);
+    expect(r.io.process).toHaveBeenCalledTimes(1);
+    expect(r.io.files.get("Highlights/h.md")).toBe(NOTE);
+  });
+  it("createNote and createHighlightsBase create parent folders", async () => {
+    const io = memIO();
     const w = new SafeWriter(io);
-    await w.updateHighlight("Highlights/h.md", (t) => t.replace("a: 1", "a: 2").replace("quote", "quote\n\n## Kindle note\nk"));
-    expect(io.files.get("Highlights/h.md")).toContain("a: 2");
-    await expect(w.updateHighlight("Highlights/h.md", (t) => t.replace("mine", "yours"))).rejects.toBeInstanceOf(ForbiddenWrite);
-    await expect(w.updateHighlight("Highlights/h.md", (t) => t.replace("## Notes", "## Other"))).rejects.toBeInstanceOf(ForbiddenWrite);
-    expect(io.files.get("Highlights/h.md")).toContain("mine  \n\n- x\n");
+    await w.createNote("Highlights/Sub/n.md", "x");
+    await w.createHighlightsBase("b");
+    expect(io.mkdir).toHaveBeenCalledWith("Highlights/Sub");
+    expect(io.mkdir).toHaveBeenCalledWith("Highlights");
   });
   it("creates All highlights.base only if absent", async () => {
     const io = memIO();
