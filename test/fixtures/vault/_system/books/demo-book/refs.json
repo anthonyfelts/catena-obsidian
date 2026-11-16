@@ -1,0 +1,1 @@
+{"book_id":"demo-book","refs":[{"id":"10:/p[3]:1:9","start":{"spine":0,"href":"c.html","path":"/p","text":1,"offset":0},"end":{"spine":0,"href":"c.html","path":"/p","text":1,"offset":0},"label":"Rev 1:5","target":{"book":"Revelation","chapter":1,"verse":5,"chapter_end":1,"verse_end":5},"confidence":"named","snippet":"s"}]}
