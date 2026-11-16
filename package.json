@@ -1,0 +1,26 @@
+{
+  "name": "catena-obsidian",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bible and library study: EPUB reader, highlights, Scripture links.",
+  "scripts": {
+    "build": "tsc --noEmit && node esbuild.config.mjs production",
+    "dev": "node esbuild.config.mjs",
+    "test": "vitest run",
+    "link": "node scripts/link.mjs"
+  },
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "builtin-modules": "^5.5.0",
+    "esbuild": "^0.28.2",
+    "jsdom": "^31.0.1",
+    "obsidian": "^1.14.4",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  },
+  "dependencies": {
+    "fflate": "^0.8.3"
+  },
+  "type": "module"
+}
