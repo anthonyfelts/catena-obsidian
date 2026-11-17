@@ -6,6 +6,7 @@ import { parseVerseKey, type ReaderTarget } from "../core/deeplink";
 import { bodyOf, rangeOf } from "../core/location";
 import { locationOfPoint, locationsOfRange } from "../core/rangeLocations";
 import { footnoteBlock, footnoteParagraphs, isNoteref } from "../core/footnotes";
+import { attachVerseMenu } from "./bibleNav";
 import { ensureFoliate, type FoliateView, type RelocateDetail, type SearchHit, type TocItem } from "./foliate";
 
 export const VIEW_TYPE_READER = "catena-reader";
@@ -60,6 +61,7 @@ export class ReaderView extends ItemView {
   private flowAction: HTMLElement | null = null;
   private popover: HTMLElement | null = null;
   private searchToken = 0;
+  private detachVerseMenu: (() => void) | null = null;
   private savePosition = debounce(() => this.persistPosition(), 1000, true);
 
   constructor(leaf: WorkspaceLeaf, private plugin: CatenaPlugin) {
@@ -153,6 +155,8 @@ export class ReaderView extends ItemView {
     this.searchToken++;
     try { this.savePosition.run(); } catch (e) { console.error(e); }
     this.closePopover();
+    this.detachVerseMenu?.();
+    this.detachVerseMenu = null;
     disposeView(this.view);
   }
 
@@ -184,6 +188,9 @@ export class ReaderView extends ItemView {
       view.renderer.setAttribute("flow", this.plugin.settings.readerFlow);
       this.applyStyles();
       this.buildToc(view.book.toc ?? []);
+
+      this.detachVerseMenu?.();
+      this.detachVerseMenu = info.kind === "bible" ? attachVerseMenu(this.plugin, this) : null;
 
       const target = pendingTargets.get(info.bookId);
       pendingTargets.delete(info.bookId);

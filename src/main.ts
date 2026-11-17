@@ -4,6 +4,7 @@ import { Store, type VaultIO } from "./core/store";
 import { obsidianIO } from "./obsidianIO";
 import { parseDeepLink } from "./core/deeplink";
 import { openReader, ReaderView, VIEW_TYPE_READER } from "./ui/ReaderView";
+import { openGoToVerse } from "./ui/bibleNav";
 import { OpenBookModal } from "./ui/modals";
 
 type PluginData = Partial<CatenaSettings> & { positions?: Record<string, string> };
@@ -37,6 +38,12 @@ export default class CatenaPlugin extends Plugin {
         }
         new OpenBookModal(this.app, books, (b) => void openReader(this, b.bookId).catch(console.error)).open();
       },
+    });
+
+    this.addCommand({
+      id: "go-to-verse",
+      name: "Go to verse…",
+      callback: () => void openGoToVerse(this).catch(console.error),
     });
 
     this.registerObsidianProtocolHandler("catena", (params) => {

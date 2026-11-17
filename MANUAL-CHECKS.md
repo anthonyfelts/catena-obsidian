@@ -12,3 +12,9 @@
 - Beale footnote reference opens a pop-up.
 - NKJV Study Bible (92 MB) opens in < 5 s.
 - Search "Antipas" in Beale lists results; clicking one jumps there.
+
+## Task 5
+- Command "Catena: Go to verse…": type "Rom 8:28" with the default translation → NASB opens at the verse; "Ps 119:176" works; pick ESV in the dropdown with the same reference → ESV opens at the same verse.
+- "Jude 3", "1 Cor 13:4-7", "Ps 23" typed references resolve (verse 1 for "Ps 23").
+- In a Bible reader, click (without selecting) a verse → menu with Open study page, Study notes, Highlight, Highlight + note, Copy reference at the click position. Open study page opens e.g. "Romans 8" at ^v28; Copy reference puts "Romans 8:28" on the clipboard; Study notes/Highlight items are disabled ("coming soon") until Tasks 8/10.
+- `obsidian://catena?book=<translation id>&verse=Romans 8:28` opens the reader at the verse.

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("obsidian", () => {
   class Base { constructor(..._a: unknown[]) {} }
   return {
-    ItemView: Base, Notice: Base,
+    ItemView: Base, Notice: Base, Modal: Base, Menu: Base,
     debounce: (f: () => void) => Object.assign(f, { run: f, cancel: () => {} }),
     setIcon: () => {},
   };

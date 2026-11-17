@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("obsidian", () => {
   class Base { constructor(..._a: unknown[]) {} setPlaceholder() {} }
   return {
-    ItemView: Base, Plugin: Base, PluginSettingTab: Base, Setting: Base, Modal: Base,
+    ItemView: Base, Plugin: Base, PluginSettingTab: Base, Setting: Base, Modal: Base, Menu: Base,
     FuzzySuggestModal: Base, Notice: Base, TFile: Base,
     debounce: (f: () => void) => Object.assign(f, { run: f, cancel: () => {} }),
     setIcon: () => {}, normalizePath: (p: string) => p,
