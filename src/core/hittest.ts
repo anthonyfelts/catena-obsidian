@@ -26,3 +26,12 @@ export function layerAt<N extends string>(layers: HitLayer<N>[], x: number, y: n
   }
   return null;
 }
+
+/** Ids of every entry containing the point, topmost (last-added) first. */
+export function hitsAt(entries: HitEntry[], x: number, y: number): string[] {
+  const out: string[] = [];
+  for (let i = entries.length - 1; i >= 0; i--) {
+    if (entries[i].rects.some((r) => r.top <= y && r.left <= x && r.bottom > y && r.right > x)) out.push(entries[i].id);
+  }
+  return out;
+}

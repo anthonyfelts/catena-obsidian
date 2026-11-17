@@ -14,7 +14,7 @@ import type CatenaPlugin from "../main";
 import { deepLink } from "../core/deeplink";
 import { newObsidianId, notePath, patchFrontmatter, renderNote, type Highlight, type HLocation } from "../core/highlight";
 import { bibleVerseKeys, bookVerseKeys } from "../core/highlightVerses";
-import type { HitEntry, Rect } from "../core/hittest";
+import { hitsAt, type HitEntry, type Rect } from "../core/hittest";
 import { bodyOf, rangeOf } from "../core/location";
 import { locationsOfRange } from "../core/rangeLocations";
 import { effectiveRefs } from "../core/refsindex";
@@ -37,6 +37,8 @@ export type HighlightLayer = {
   raise(index: number): void;
   createFromRange(index: number, doc: Document, range: Range, color: string, withNote: boolean): Promise<void>;
   highlightVerse(key: string, index: number, doc: Document, withNote: boolean): Promise<void>;
+  /** Every highlight drawn under a point of `doc` (iframe client coordinates), topmost first. */
+  highlightsAt(doc: Document, x: number, y: number): { path: string; h: Highlight }[];
   dispose(): void;
 };
 
@@ -44,6 +46,12 @@ const p2 = (n: number) => String(n).padStart(2, "0");
 const localStamp = (d: Date) =>
   `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}`;
 const linkLabel = (s: string) => s.replace(/[[\]]/g, (c) => (c === "[" ? "(" : ")")).replace(/\s+/g, " ").trim();
+
+/** Menu label for a highlight: colour + start of the quote. */
+export function highlightLabel(h: Pick<Highlight, "color" | "quote">): string {
+  const q = h.quote.trim();
+  return `${h.color} — “${q.length > 40 ? q.slice(0, 40).trimEnd() + "…" : q}”`;
+}
 
 /** Short title used for the note folder and the `book` wikilink: the book note's name, or the translation label. */
 export function shortTitleOf(info: { kind: string; title: string; notePath: string }): string {
@@ -73,12 +81,13 @@ export async function openHighlightNote(plugin: CatenaPlugin, path: string, curs
   const lines = ed.getValue().split(/\r?\n/);
   const i = lines.findIndex((l) => /^## Notes[ \t]*$/.test(l));
   if (i < 0) return;
-  if (i + 1 >= lines.length) ed.replaceRange("\n", { line: i, ch: lines[i].length });
-  ed.setCursor({ line: i + 1, ch: 0 });
+  // never edit text here (writes go through SafeWriter): next line if it exists, else end of the heading
+  ed.setCursor(i + 1 < lines.length ? { line: i + 1, ch: 0 } : { line: i, ch: lines[i].length });
   ed.focus();
 }
 
-type Entry = { id: string; path: string; range: Range; rects: Rect[] };
+/** One drawn annotation per distinct range (value); several highlights may share it. */
+type Entry = { value: string; range: Range; rects: Rect[] };
 type SectionState = { index: number; entries: Map<string, Entry>; dirty: boolean };
 type Pending = { path: string; h: Highlight };
 
@@ -96,7 +105,8 @@ export function attachReaderHighlights(plugin: CatenaPlugin, reader: ReaderView)
   const wired = new WeakSet<Document>();
   /** annotations currently added, per section */
   const current = new Map<number, HlAnnotation[]>();
-  const valueToPath = new Map<string, string>();
+  /** annotation value -> highlight note paths drawn with it (identical ranges share one value) */
+  const valueToPaths = new Map<string, string[]>();
   /** re-anchoring attempts this session (path + stored start + quote), so a failure is not retried in a loop */
   const attempted = new Set<string>();
   const pending = new Map<string, Pending>();
@@ -130,8 +140,7 @@ export function attachReaderHighlights(plugin: CatenaPlugin, reader: ReaderView)
     if (!c) return;
     draw(drawHighlight(c.color));
     const st = states.get(doc);
-    const path = valueToPath.get(annotation.value);
-    if (st && path) { st.entries.set(annotation.value, { id: c.id, path, range, rects: [] }); st.dirty = true; }
+    if (st && valueToPaths.has(annotation.value)) { st.entries.set(annotation.value, { value: annotation.value, range, rects: [] }); st.dirty = true; }
   };
   view.addEventListener("draw-annotation", onDraw);
 
@@ -149,7 +158,7 @@ export function attachReaderHighlights(plugin: CatenaPlugin, reader: ReaderView)
       }
       st.dirty = false;
     }
-    return Array.from(st.entries.values(), (en) => ({ id: en.path, rects: en.rects }));
+    return Array.from(st.entries.values(), (en) => ({ id: en.value, rects: en.rects }));
   };
 
   const boundary = (doc: Document, body: Element, which: Location | "start" | "end"): Range | null => {
@@ -185,7 +194,7 @@ export function attachReaderHighlights(plugin: CatenaPlugin, reader: ReaderView)
     await Promise.resolve();
     if (disposed || tokens.get(doc) !== token) return;
     const st = textOf(doc);
-    const wanted: HlAnnotation[] = [];
+    const byValue = new Map<string, { paths: string[]; color: string }>();
     for (const { path, h } of plugin.highlights.forBook(bookId)) {
       if (index < h.start.spine || index > h.end.spine) continue;
       const range = spanRange(doc, h, index);
@@ -201,8 +210,15 @@ export function attachReaderHighlights(plugin: CatenaPlugin, reader: ReaderView)
       let cfi: string;
       try { cfi = reader.cfiFor(index, range); } catch { continue; }
       const value = highlightValue(cfi);
-      valueToPath.set(value, path);
-      wanted.push({ value, catenaHl: { id: h.id, color: colorOf(h.color, plugin.settings.colors) } });
+      const color = colorOf(h.color, plugin.settings.colors);
+      const g = byValue.get(value);
+      if (g) { g.paths.push(path); g.color = color; } else byValue.set(value, { paths: [path], color });
+    }
+    for (const old of current.get(index) ?? []) valueToPaths.delete(old.value);
+    const wanted: HlAnnotation[] = [];
+    for (const [value, g] of byValue) {
+      valueToPaths.set(value, g.paths);
+      wanted.push({ value, catenaHl: { id: value, color: g.color } });
     }
     const keep = new Set(wanted.map((a) => a.value));
     const ss: SectionState = states.get(doc) ?? { index, entries: new Map(), dirty: true };
@@ -406,9 +422,21 @@ export function attachReaderHighlights(plugin: CatenaPlugin, reader: ReaderView)
     const fr = (doc.defaultView?.frameElement as HTMLElement | null)?.getBoundingClientRect();
     return { x: (fr?.left ?? 0) + x, y: (fr?.top ?? 0) + y };
   };
+  /** The topmost highlight annotation under the point, if highlights win there over refs. */
   const highlightAt = (doc: Document, x: number, y: number): { path: string; rect: Rect } | null => {
     const hit = reader.layerAt(doc, x, y);
-    return hit && hit.name === "highlight" ? { path: hit.hit.id, rect: hit.hit.rect } : null;
+    const path = hit && hit.name === "highlight" ? valueToPaths.get(hit.hit.id)?.[0] : undefined;
+    return hit && path ? { path, rect: hit.hit.rect } : null;
+  };
+  const highlightsAt = (doc: Document, x: number, y: number): { path: string; h: Highlight }[] => {
+    const out: { path: string; h: Highlight }[] = [];
+    for (const value of hitsAt(entries(doc), x, y)) {
+      for (const path of valueToPaths.get(value) ?? []) {
+        const h = plugin.highlights.get(path);
+        if (h && !out.some((o) => o.path === path)) out.push({ path, h });
+      }
+    }
+    return out;
   };
   const hasSelection = (doc: Document) => { const s = doc.getSelection(); return !!s && !s.isCollapsed; };
 
@@ -473,6 +501,16 @@ export function attachReaderHighlights(plugin: CatenaPlugin, reader: ReaderView)
     menu.showAtPosition(framePos(doc, e.clientX, e.clientY));
   };
 
+  /** Several highlights under the click: one "open" item each. */
+  const chooseMenu = (doc: Document, hits: { path: string; h: Highlight }[], e: MouseEvent) => {
+    const menu = new Menu();
+    for (const { path, h } of hits) {
+      menu.addItem((i) => i.setTitle(`Open highlight note: ${highlightLabel(h)}`).setIcon("file-text")
+        .onClick(() => void openHighlightNote(plugin, path, false).catch(console.error)));
+    }
+    menu.showAtPosition(framePos(doc, e.clientX, e.clientY));
+  };
+
   const highlightMenu = (doc: Document, path: string, e: MouseEvent) => {
     const menu = new Menu();
     menu.addItem((i) => i.setTitle("Open highlight note").setIcon("file-text").onClick(() => void openHighlightNote(plugin, path, false).catch(console.error)));
@@ -485,15 +523,20 @@ export function attachReaderHighlights(plugin: CatenaPlugin, reader: ReaderView)
     if (wired.has(doc)) return;
     wired.add(doc);
     const index = () => [...docs].find(([, d]) => d === doc)?.[0] ?? -1;
-    // capture phase on the document: runs before readerRefs, bibleNav and foliate's own click handler
+    // Capture phase on the document, before readerRefs and foliate's own click handler.
+    // Real links (incl. footnote markers) always pass through; in Bibles the click goes on to the
+    // verse menu, which lists the highlights at the point (bibleNav asks highlightsAt).
     doc.addEventListener("click", (e) => {
-      if (e.button !== 0 || hasSelection(doc)) return;
-      const hit = highlightAt(doc, e.clientX, e.clientY);
-      if (!hit) return;
+      if (e.button !== 0 || bible || hasSelection(doc)) return;
+      if ((e.target as Element | null)?.closest?.("a[href]")) return;
+      if (!highlightAt(doc, e.clientX, e.clientY)) return;
+      const hits = highlightsAt(doc, e.clientX, e.clientY);
+      if (!hits.length) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       endHover();
-      void openHighlightNote(plugin, hit.path, false).catch(console.error);
+      if (hits.length === 1) void openHighlightNote(plugin, hits[0].path, false).catch(console.error);
+      else chooseMenu(doc, hits, e);
     }, true);
     doc.addEventListener("contextmenu", (e) => {
       if (hasSelection(doc)) {
@@ -504,12 +547,14 @@ export function attachReaderHighlights(plugin: CatenaPlugin, reader: ReaderView)
         selectionMenu(doc, i, e);
         return;
       }
-      const hit = highlightAt(doc, e.clientX, e.clientY);
-      if (!hit) return;
+      if (!highlightAt(doc, e.clientX, e.clientY)) return;
+      const hits = highlightsAt(doc, e.clientX, e.clientY);
+      if (!hits.length) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       endHover();
-      highlightMenu(doc, hit.path, e);
+      if (hits.length === 1) highlightMenu(doc, hits[0].path, e);
+      else chooseMenu(doc, hits, e);
     }, true);
     doc.addEventListener("pointermove", (e) => hover(doc, e));
     doc.addEventListener("pointerdown", endHover);
@@ -529,19 +574,15 @@ export function attachReaderHighlights(plugin: CatenaPlugin, reader: ReaderView)
     if (doc) void render(index, doc).catch(console.error);
   };
   view.addEventListener("create-overlay", onOverlay);
-  // programmatic showAnnotation on a highlight value
-  const onShow = (e: Event) => {
-    const { value } = (e as CustomEvent).detail as { value: string };
-    const path = valueToPath.get(value);
-    if (path) void openHighlightNote(plugin, path, false).catch(console.error);
-  };
-  view.addEventListener("show-annotation", onShow);
+  // No show-annotation handler: in books the capture listener above claims highlight clicks; in
+  // Bibles the click must reach the verse menu instead of opening a note.
 
   return {
     entries,
     raise,
     createFromRange,
     highlightVerse,
+    highlightsAt,
     dispose: () => {
       // No annotation cleanup: the overlayer dies with the view.
       disposed = true;
@@ -552,7 +593,6 @@ export function attachReaderHighlights(plugin: CatenaPlugin, reader: ReaderView)
       view.removeEventListener("draw-annotation", onDraw);
       view.removeEventListener("relocate", markDirty);
       view.removeEventListener("create-overlay", onOverlay);
-      view.removeEventListener("show-annotation", onShow);
     },
   };
 }

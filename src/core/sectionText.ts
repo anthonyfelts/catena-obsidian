@@ -5,8 +5,9 @@
  * node below <body>, skipping text inside excluded elements (for Bibles: footnote/noteref anchors,
  * so the text matches the verse map's). Positions in it are code points. `quote`/`prefix`/`suffix`
  * are cut from this text at the selection's boundaries and then whitespace-collapsed (so a quote
- * spanning paragraphs reads as one line in the note); `findQuote` searches the same text, exact
- * first and whitespace-collapsed as a fallback, so a stored selector always finds its origin.
+ * spanning paragraphs reads as one line in the note). Re-anchoring (`locateQuote`) runs `findQuote`
+ * on the whitespace-collapsed section text, so quote, prefix and suffix are all matched and scored on
+ * the same collapsed basis they were stored in; hits map back to original code points.
  */
 import { findQuote, quoteSelector, type QuoteSelector } from "./anchor";
 import { locationAt, utf16ToCp, cpToUtf16 } from "./location";
@@ -104,14 +105,36 @@ export function pointOfCp(st: SectionText, cp: number, side: "start" | "end"): {
   return null;
 }
 
+/** Whitespace-collapsed text plus, per code point of it, the code point index in the original. */
+export function collapsedText(text: string): { norm: string; rawCp: number[] } {
+  let norm = "";
+  const rawCp: number[] = [];
+  let cp = 0;
+  let inWs = false;
+  for (const ch of text) {
+    if (/\s/.test(ch)) {
+      if (!inWs) { norm += " "; rawCp.push(cp); }
+      inWs = true;
+    } else {
+      norm += ch;
+      rawCp.push(cp);
+      inWs = false;
+    }
+    cp++;
+  }
+  return { norm, rawCp };
+}
+
 /** Find a stored selector in a section and return its Locations (null when absent or ambiguous). */
 export function locateQuote(
   st: SectionText, sel: QuoteSelector, body: Element, spine: number, href: string,
 ): { start: Location; end: Location } | null {
-  const hit = findQuote(st.text, sel);
-  if (!hit) return null;
-  const a = pointOfCp(st, hit.startCp, "start");
-  const b = pointOfCp(st, hit.endCp, "end");
+  // Score on the same basis the selector was stored in: whitespace-collapsed text.
+  const { norm, rawCp } = collapsedText(st.text);
+  const hit = findQuote(norm, { quote: collapseWs(sel.quote), prefix: collapseWs(sel.prefix), suffix: collapseWs(sel.suffix) });
+  if (!hit || hit.endCp <= hit.startCp) return null;
+  const a = pointOfCp(st, rawCp[hit.startCp], "start");
+  const b = pointOfCp(st, rawCp[hit.endCp - 1] + 1, "end");
   if (!a || !b) return null;
   try {
     return { start: locationAt(body, a.node, a.utf16Offset, spine, href), end: locationAt(body, b.node, b.utf16Offset, spine, href) };

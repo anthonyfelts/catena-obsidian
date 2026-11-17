@@ -135,3 +135,23 @@ describe("locateQuote (re-anchoring uses the same text model as creation)", () =
     expect(locateQuote(buildSectionText(body), { quote: "absent", prefix: "", suffix: "" }, body, 0, href)).toBeNull();
   });
 });
+
+describe("repeated quotes with whitespace-variant context (scored on collapsed text)", () => {
+  it("re-anchors to the right occurrence when NBSP/newline sit in its prefix/suffix", () => {
+    const doc = load(`<p>x the word y</p><p>a the word\nb</p>`);
+    const body = bodyOf(doc)!;
+    const st = buildSectionText(body);
+    const sel = selectorForRange(st, range(doc, loc("/p[2]", 2), loc("/p[2]", 10)));
+    expect(sel.quote).toBe("the word");
+    const got = locateQuote(st, sel, body, 0, href);
+    expect(got).toEqual({ start: loc("/p[2]", 2), end: loc("/p[2]", 10) });
+  });
+  it("prefers the occurrence whose original had a whitespace run over an exact single-space twin", () => {
+    const doc = load(`<p>q the word r</p><p>s the\n   word t</p>`);
+    const body = bodyOf(doc)!;
+    const st = buildSectionText(body);
+    const sel = selectorForRange(st, range(doc, loc("/p[2]", 2), loc("/p[2]", 13)));
+    expect(sel.quote).toBe("the word");
+    expect(locateQuote(st, sel, body, 0, href)).toEqual({ start: loc("/p[2]", 2), end: loc("/p[2]", 13) });
+  });
+});

@@ -6,6 +6,7 @@ import { rangeOf } from "../core/location";
 import type { Location } from "../core/types";
 import { parseVerseKey, sectionVerses, verseAtPoint, verseKey, type SectionVerse } from "../core/verses";
 import { openReader, type ReaderView } from "./ReaderView";
+import { highlightLabel, openHighlightNote } from "./readerHighlights";
 
 export type VerseMenuContext = {
   plugin: CatenaPlugin;
@@ -16,6 +17,8 @@ export type VerseMenuContext = {
   verse: number;
   index: number;
   doc: Document;
+  /** Highlights drawn under the click point (each gets an "Open highlight note" item). */
+  highlights?: { path: string; label: string }[];
 };
 
 /**
@@ -134,8 +137,10 @@ export function attachVerseMenu(plugin: CatenaPlugin, reader: ReaderView): () =>
     if (!hit || !parsed) return;
     const frame = doc.defaultView?.frameElement as HTMLElement | null;
     const fr = frame?.getBoundingClientRect();
+    const highlights = (reader.highlights?.highlightsAt(doc, e.clientX, e.clientY) ?? [])
+      .map(({ path, h }) => ({ path, label: highlightLabel(h) }));
     showVerseMenu(
-      { plugin, reader, key: hit.key, book: parsed.book, chapter: parsed.chapter, verse: parsed.verse, index, doc },
+      { plugin, reader, key: hit.key, book: parsed.book, chapter: parsed.chapter, verse: parsed.verse, index, doc, highlights },
       { x: (fr?.left ?? 0) + e.clientX, y: (fr?.top ?? 0) + e.clientY },
     );
   };
@@ -160,6 +165,12 @@ export function showVerseMenu(ctx: VerseMenuContext, pos: { x: number; y: number
     item.setTitle("Open study page").setIcon("file-text").onClick(() => {
       void ctx.plugin.app.workspace.openLinkText(`${noteName(ctx.book, ctx.chapter)}#^v${ctx.verse}`, "");
     }));
+  for (const hl of ctx.highlights ?? []) {
+    menu.addItem((item) =>
+      item.setTitle(`Open highlight note: ${hl.label}`).setIcon("file-text").onClick(() => {
+        void openHighlightNote(ctx.plugin, hl.path, false).catch(console.error);
+      }));
+  }
   hooked("Study notes", "book-open", verseMenuActions.studyNotes);
   hooked("Highlight", "highlighter", verseMenuActions.highlight);
   hooked("Highlight + note", "message-square", verseMenuActions.highlightNote);

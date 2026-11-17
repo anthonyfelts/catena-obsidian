@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hitTest, layerAt } from "../src/core/hittest";
+import { hitTest, hitsAt, layerAt } from "../src/core/hittest";
 
 const r = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom });
 describe("hitTest", () => {
@@ -45,5 +45,14 @@ describe("layerAt (highlights win over reference links)", () => {
   it("nothing under the point", () => {
     expect(layerAt(layers, 150, 10)).toBeNull();
     expect(layerAt([], 1, 1)).toBeNull();
+  });
+});
+
+describe("hitsAt (every entry under the point, topmost first)", () => {
+  it("lists overlapping entries", () => {
+    const es = [{ id: "a", rects: [r(0, 0, 100, 20)] }, { id: "b", rects: [r(50, 0, 80, 20)] }, { id: "c", rects: [r(200, 0, 300, 20)] }];
+    expect(hitsAt(es, 60, 10)).toEqual(["b", "a"]);
+    expect(hitsAt(es, 10, 10)).toEqual(["a"]);
+    expect(hitsAt(es, 150, 10)).toEqual([]);
   });
 });
