@@ -141,4 +141,36 @@ describe("replaceKindleSection", () => {
     await w.updateHighlight("Highlights/x/a.md", (t) => rk(t, "hi"));
     expect(files.get("Highlights/x/a.md")).toBe("> q\n## Kindle note\nhi\n");
   });
+
+  const shapes = (eol: string) => {
+    const c = (x: string) => x.replace(/\n/g, eol);
+    return [
+      c("---\ntype: highlight\n---\n> q\n\n## Notes\nmine\n"),
+      c("---\ntype: highlight\n---\n> q\n\n## Kindle note\nold\n\n## Notes\nmine\n"),
+      c("---\ntype: highlight\n---\n> q\n\n## Kindle note\nold\n"),
+      c("> q\n"),
+    ];
+  };
+  for (const eol of ["\n", "\r\n"]) {
+    for (const evil of ["## Evil\nx", "## Notes\nfake", "## Kindle note\nzz", "plain\n  ### deep\n#\nok", "kt"]) {
+      it(`escapes headings, guard-safe, idempotent (${JSON.stringify(eol)}, ${JSON.stringify(evil)})`, () => {
+        const text = evil.replace(/\n/g, eol);
+        for (const old of shapes(eol)) {
+          const once = replaceKindleSection(old, text);
+          expect(once.applied).toBe(true);
+          guard(old, once.text);
+          expect(replaceKindleSection(once.text, text).text).toBe(once.text);
+          guard(once.text, replaceKindleSection(once.text, "other").text);
+          if (eol === "\r\n") expect(/(^|[^\r])\n/.test(once.text)).toBe(false);
+          const i = old.indexOf("## Notes");
+          if (i >= 0) expect(once.text.endsWith(old.slice(i))).toBe(true);
+        }
+      });
+    }
+  }
+  it("CRLF example keeps one blank line and CRLF throughout", () => {
+    const old = "---\r\na: 1\r\n---\r\n> q\r\n\r\n## Kindle note\r\nold\r\n\r\n## Notes\r\nmine\r\n";
+    expect(replaceKindleSection(old, "kt").text)
+      .toBe("---\r\na: 1\r\n---\r\n> q\r\n\r\n## Kindle note\r\nkt\r\n\r\n## Notes\r\nmine\r\n");
+  });
 });

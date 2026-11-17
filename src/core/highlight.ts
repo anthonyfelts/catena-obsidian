@@ -178,20 +178,23 @@ const NOTES_RE = /^## Notes[ \t]*$/m;
  * no trailing newline; Task 11 callers report "Kindle note not written: note has no ## Notes section".
  */
 export function replaceKindleSection(body: string, text: string): { text: string; applied: boolean } {
+  const eol = body.includes("\r\n") ? "\r\n" : "\n";
   const fm = FM_RE.exec(body);
   const head = fm ? fm[0] : "";
   const rest = body.slice(head.length);
-  const section = `## Kindle note\n${text === "" ? "" : text + "\n"}`;
+  // Heading-like lines in the text would end the section early: escape them (renders literally).
+  const safe = text === "" ? "" : text.split(/\r?\n/).map((l) => (/^\s{0,3}#{1,6}(\s|$)/.test(l) ? "\\" + l : l)).join(eol) + eol;
+  const section = `## Kindle note${eol}${safe}`;
   const k = KINDLE_RE.exec(rest);
   if (k) {
     const after = rest.slice(k.index + k[0].length);
     const next = /\r?\n## /.exec(after);
     if (!next) return { text: head + rest.slice(0, k.index) + section, applied: true };
-    const tail = rest.slice(k.index + k[0].length + next.index + 1);
-    return { text: head + rest.slice(0, k.index) + section + "\n" + tail, applied: true };
+    const tail = rest.slice(k.index + k[0].length + next.index + next[0].indexOf("\n") + 1);
+    return { text: head + rest.slice(0, k.index) + section + eol + tail, applied: true };
   }
   const n = NOTES_RE.exec(rest);
-  if (n) return { text: head + rest.slice(0, n.index) + section + "\n" + rest.slice(n.index), applied: true };
+  if (n) return { text: head + rest.slice(0, n.index) + section + eol + rest.slice(n.index), applied: true };
   if (rest !== "" && !rest.endsWith("\n")) return { text: body, applied: false };
   return { text: head + rest + section, applied: true };
 }
