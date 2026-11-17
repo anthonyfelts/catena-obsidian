@@ -9,7 +9,7 @@ import { isGuessed } from "../core/refsindex";
 
 export type RefState = "certain" | "guessed" | "removed";
 export type RefItem = { ref: Ref; state: RefState };
-export type CatenaAnnotation = { value: string; catena: { refId: string; state: RefState } };
+export type CatenaAnnotation = { value: string; catena: { refId: string; state: RefState; color?: string } };
 export type AnnotationHost = { addAnnotation(a: CatenaAnnotation, remove?: boolean): unknown };
 
 export function stateOf(ref: Ref, removed: boolean): RefState {
@@ -26,6 +26,7 @@ export async function annotateSection(
   index: number,
   items: RefItem[],
   cfiFor: (index: number, range: Range) => string,
+  color?: string,
 ): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   const body = bodyOf(doc);
@@ -45,14 +46,20 @@ export async function annotateSection(
     let cfi: string;
     try { cfi = cfiFor(index, range); } catch { continue; }
     out.set(cfi, ref.id);
-    jobs.push(host.addAnnotation({ value: cfi, catena: { refId: ref.id, state } }));
+    jobs.push(safe(host.addAnnotation({ value: cfi, catena: { refId: ref.id, state, color } })));
   }
   await Promise.all(jobs);
   return out;
 }
 
+/** foliate's addAnnotation is async and rejects once a view is closed; never let that escape. */
+function safe(p: unknown): Promise<unknown> {
+  return Promise.resolve(p).catch(() => undefined);
+}
+
+/** Remove annotations. Skip this when the view is being disposed: the overlayer dies with it. */
 export function clearAnnotations(host: AnnotationHost, cfis: Iterable<string>): void {
-  for (const value of cfis) host.addAnnotation({ value, catena: { refId: "", state: "certain" } }, true);
+  for (const value of cfis) void safe(host.addAnnotation({ value, catena: { refId: "", state: "certain" } }, true));
 }
 
 // ---- drawing --------------------------------------------------------------------------------
@@ -60,15 +67,15 @@ export function clearAnnotations(host: AnnotationHost, cfis: Iterable<string>): 
 const NS = "http://www.w3.org/2000/svg";
 type Rects = ArrayLike<{ left: number; top: number; bottom: number; width: number }>;
 
-function accent(): string {
+/** Read the accent colour once per decorate (forces a style read, so never per draw). */
+export function readAccent(): string {
   try { return getComputedStyle(document.body).getPropertyValue("--text-accent").trim() || "#1a5fb4"; } catch { return "#1a5fb4"; }
 }
 
 /** Draw function for foliate's overlayer: solid underline, dotted underline, or faint strike-through. */
-export function drawerFor(state: RefState): (rects: Rects) => SVGElement {
+export function drawerFor(state: RefState, color = "#1a5fb4"): (rects: Rects) => SVGElement {
   return (rects) => {
     const g = document.createElementNS(NS, "g");
-    const color = accent();
     for (const r of Array.from(rects)) {
       if (state === "guessed") {
         const l = document.createElementNS(NS, "line");

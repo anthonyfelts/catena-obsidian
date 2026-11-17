@@ -157,10 +157,10 @@ export class ReaderView extends ItemView {
     this.searchToken++;
     try { this.savePosition.run(); } catch (e) { console.error(e); }
     this.closePopover();
-    this.detachVerseMenu?.();
-    this.detachVerseMenu = null;
     this.detachRefs?.();
     this.detachRefs = null;
+    this.detachVerseMenu?.();
+    this.detachVerseMenu = null;
     disposeView(this.view);
   }
 
@@ -176,6 +176,8 @@ export class ReaderView extends ItemView {
       const [bytes] = await Promise.all([this.plugin.io.readBinary(info.epubPath), ensureFoliate()]);
       if (token !== this.loadToken) return;
       const file = new File([bytes], `${info.bookId}.epub`, { type: "application/epub+zip" });
+      this.detachRefs?.();
+      this.detachRefs = null;
       disposeView(this.view);
       const view = document.createElement("foliate-view") as FoliateView;
       this.view = view;
@@ -195,7 +197,6 @@ export class ReaderView extends ItemView {
 
       this.detachVerseMenu?.();
       this.detachVerseMenu = info.kind === "bible" ? attachVerseMenu(this.plugin, this) : null;
-      this.detachRefs?.();
       this.detachRefs = info.kind === "bible" ? null : attachReaderRefs(this.plugin, this);
 
       const target = pendingTargets.get(info.bookId);

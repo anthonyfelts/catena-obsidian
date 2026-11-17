@@ -8,7 +8,7 @@ import type { Override, Ref, Target } from "../core/types";
 import { verseKey } from "../core/verses";
 import { openVerse } from "./bibleNav";
 import type { ReaderView } from "./ReaderView";
-import { annotateSection, clearAnnotations, drawerFor, stateOf, type CatenaAnnotation, type RefItem } from "./refAnnotations";
+import { annotateSection, clearAnnotations, drawerFor, readAccent, stateOf, type CatenaAnnotation, type RefItem } from "./refAnnotations";
 
 const HOVER_DELAY_MS = 250;
 
@@ -103,11 +103,22 @@ export function attachReaderRefs(plugin: CatenaPlugin, reader: ReaderView): () =
   let hoverTimer: number | undefined;
   let lastMove = 0;
   let hoverId: string | null = null;
+  let color = readAccent();
 
   type Data = { all: Ref[]; overrides: Override[]; items: RefItem[]; byId: Map<string, RefItem>; matched: Map<string, Override> };
+  // Data is rebuilt only when the store hands back new refs/overrides (it caches per path and
+  // is invalidated on save and on vault changes), so pointer moves and loads reuse it.
+  let memo: { refsP: Promise<unknown>; ovP: Promise<unknown>; data: Data } | null = null;
   const load = async (): Promise<Data> => {
-    const [rf, ov] = await Promise.all([plugin.store.refs(bookId), plugin.store.overrides(bookId)]);
-    const all = rf.refs;
+    const refsP = plugin.store.refs(bookId);
+    const ovP = plugin.store.overrides(bookId);
+    const [rf, ov] = await Promise.all([refsP, ovP]);
+    if (memo && memo.refsP === refsP && memo.ovP === ovP) return memo.data;
+    const data = build(rf.refs, ov);
+    memo = { refsP, ovP, data };
+    return data;
+  };
+  const build = (all: Ref[], ov: { overrides: Override[] }): Data => {
     const effById = new Map(effectiveRefs(all, ov.overrides).map((r) => [r.id, r]));
     const items: RefItem[] = all.map((r) => {
       const e = effById.get(r.id);
@@ -130,7 +141,7 @@ export function attachReaderRefs(plugin: CatenaPlugin, reader: ReaderView): () =
     };
     const c = annotation?.catena;
     if (!c?.refId) return;
-    draw(drawerFor(c.state));
+    draw(drawerFor(c.state, c.color));
     const st = sections.get(doc);
     if (st) { st.entries.set(annotation.value, { id: c.refId, range, rects: [] }); st.dirty = true; }
   };
@@ -162,7 +173,7 @@ export function attachReaderRefs(plugin: CatenaPlugin, reader: ReaderView): () =
     if (!data || disposed || tokens.get(doc) !== token) return;
     const st: SectionState = { index, entries: new Map(), dirty: true };
     sections.set(doc, st);
-    const map = await annotateSection(view, doc, index, data.items, (i, r) => reader.cfiFor(i, r));
+    const map = await annotateSection(view, doc, index, data.items, (i, r) => reader.cfiFor(i, r), color);
     if (disposed || tokens.get(doc) !== token) return;
     const old = cfisBySection.get(index);
     if (old) {
@@ -178,10 +189,30 @@ export function attachReaderRefs(plugin: CatenaPlugin, reader: ReaderView): () =
     for (const { index, doc } of view.renderer?.getContents?.() ?? []) await decorate(index, doc);
   };
 
-  const saveOverrides = async (next: Override[]): Promise<void> => {
-    await plugin.writer.writeJson(overridesPath, { overrides: next });
+  /** Re-add just one ref's annotation (same CFI replaces the old drawing). */
+  const refreshRef = async (refId: string): Promise<void> => {
+    const data = await load();
+    const item = data.byId.get(refId);
+    if (!item) return;
+    for (const { index, doc } of view.renderer?.getContents?.() ?? []) {
+      if (index !== item.ref.start.spine) continue;
+      const map = await annotateSection(view, doc, index, [item], (i, r) => reader.cfiFor(i, r), color);
+      const set = cfisBySection.get(index) ?? new Set<string>();
+      for (const [c, id] of map) { set.add(c); cfiToId.set(c, id); }
+      cfisBySection.set(index, set);
+    }
+  };
+
+  const saveOverrides = async (next: Override[], refId: string): Promise<void> => {
+    try {
+      await plugin.writer.writeJson(overridesPath, { overrides: next });
+    } catch (e) {
+      console.error("Catena: saving correction failed", e);
+      new Notice(`Catena: could not save the correction (${(e as Error).message}).`);
+      return;
+    }
     plugin.store.invalidate(overridesPath);
-    await redecorateAll();
+    if (!disposed) await refreshRef(refId);
   };
 
   const correct = async (ref: Ref, make: () => Override | null): Promise<void> => {
@@ -191,7 +222,7 @@ export function attachReaderRefs(plugin: CatenaPlugin, reader: ReaderView): () =
     const made = make();
     const next = data.overrides.filter((o) => o !== cur);
     if (made) next.push({ ...made, ref_id: orig.id, label: orig.label });
-    await saveOverrides(next);
+    await saveOverrides(next, orig.id);
   };
 
   const showPopover = async (rect: Rect, doc: Document, item: RefItem): Promise<void> => {
@@ -291,14 +322,33 @@ export function attachReaderRefs(plugin: CatenaPlugin, reader: ReaderView): () =
   };
   view.addEventListener("show-annotation", onShow);
 
-  const off = reader.onSectionLoad((index, doc) => void decorate(index, doc).catch(console.error));
+  // foliate emits load before the overlayer exists; draw once both are known
+  const docs = new Map<number, Document>();
+  const off = reader.onSectionLoad((index, doc) => {
+    docs.set(index, doc);
+    wire(doc);
+    const ready = (view.renderer?.getContents?.() ?? []).find((c) => c.index === index) as { overlayer?: unknown } | undefined;
+    if (ready?.overlayer) void decorate(index, doc).catch(console.error);
+  });
+  const onOverlay = (e: Event) => {
+    const { index } = (e as CustomEvent).detail as { index: number };
+    const doc = docs.get(index) ?? view.renderer?.getContents?.().find((c) => c.index === index)?.doc;
+    if (doc) void decorate(index, doc).catch(console.error);
+  };
+  view.addEventListener("create-overlay", onOverlay);
+  reader.registerEvent(plugin.app.workspace.on("css-change", () => {
+    color = readAccent();
+    void redecorateAll().catch(console.error);
+  }));
+
   return () => {
+    // No annotation cleanup: the overlayer is destroyed with the view (and addAnnotation rejects after close).
     disposed = true;
     off();
     view.removeEventListener("draw-annotation", onDraw);
     view.removeEventListener("relocate", onRelocate);
     view.removeEventListener("show-annotation", onShow);
-    for (const cfis of cfisBySection.values()) clearAnnotations(view, cfis);
+    view.removeEventListener("create-overlay", onOverlay);
     closePopover();
   };
 }
