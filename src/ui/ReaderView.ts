@@ -16,6 +16,33 @@ export type ReaderSelection = { start: Location; end: Location; text: string; do
 /** Targets handed from openReader to a view that is still loading its book. */
 const pendingTargets = new Map<string, ReaderTarget>();
 
+/**
+ * Location at the start of foliate's visible range. `lastLocation` carries no section index
+ * (view.js drops it), so it comes from the rendered doc that owns the range, falling back to
+ * progress.js's `section.current`.
+ */
+export function visibleLocation(view: Pick<FoliateView, "lastLocation" | "renderer" | "book"> | undefined): Location | null {
+  const range = view?.lastLocation?.range;
+  if (!view || !range) return null;
+  const doc = range.startContainer.ownerDocument;
+  const contents = view.renderer?.getContents?.() ?? [];
+  const index = contents.find((c) => c.doc === doc)?.index ?? contents[0]?.index ?? view.lastLocation?.section?.current;
+  if (index == null || index < 0) return null;
+  const body = doc && bodyOf(doc);
+  const href = view.book?.sections[index]?.id;
+  if (!body || !href) return null;
+  return locationOfPoint(body, range.startContainer, range.startOffset, index, href);
+}
+
+/** Close a foliate view and free its book (object URLs); never throws. */
+function disposeView(view: FoliateView | undefined): void {
+  if (!view) return;
+  const book = view.book;
+  try { view.close(); } catch (e) { console.warn("Catena: foliate close", e); }
+  try { view.remove(); } catch (e) { console.warn("Catena: foliate remove", e); }
+  try { book?.destroy?.(); } catch (e) { console.warn("Catena: foliate book destroy", e); }
+}
+
 export class ReaderView extends ItemView {
   bookId = "";
   info!: BookInfo;
@@ -68,6 +95,7 @@ export class ReaderView extends ItemView {
         this.lastCfi = s.position;
         this.readyPromise = this.loadBook(info, s.position);
       } else {
+        pendingTargets.delete(s.bookId);
         this.showMessage(`Catena: unknown book "${s.bookId}".`);
       }
     }
@@ -123,10 +151,9 @@ export class ReaderView extends ItemView {
   async onClose(): Promise<void> {
     this.loadToken++;
     this.searchToken++;
-    this.savePosition.run();
+    try { this.savePosition.run(); } catch (e) { console.error(e); }
     this.closePopover();
-    this.view?.close();
-    this.view?.remove();
+    disposeView(this.view);
   }
 
   private showMessage(text: string): void {
@@ -141,8 +168,7 @@ export class ReaderView extends ItemView {
       const [bytes] = await Promise.all([this.plugin.io.readBinary(info.epubPath), ensureFoliate()]);
       if (token !== this.loadToken) return;
       const file = new File([bytes], `${info.bookId}.epub`, { type: "application/epub+zip" });
-      this.view?.close();
-      this.view?.remove();
+      disposeView(this.view);
       const view = document.createElement("foliate-view") as FoliateView;
       this.view = view;
       this.host.empty();
@@ -151,7 +177,10 @@ export class ReaderView extends ItemView {
       view.addEventListener("relocate", (e) => this.onRelocate((e as CustomEvent<RelocateDetail>).detail));
       view.addEventListener("link", (e) => this.onLink(e as CustomEvent));
       await view.open(file);
-      if (token !== this.loadToken) return;
+      if (token !== this.loadToken) {
+        disposeView(view);
+        return;
+      }
       view.renderer.setAttribute("flow", this.plugin.settings.readerFlow);
       this.applyStyles();
       this.buildToc(view.book.toc ?? []);
@@ -163,6 +192,7 @@ export class ReaderView extends ItemView {
       await view.init({ lastLocation: remembered, showTextStart: true });
     } catch (e) {
       console.error("Catena reader:", e);
+      pendingTargets.delete(info.bookId);
       if (token === this.loadToken) this.showMessage(`Could not open ${info.epubPath}: ${(e as Error).message}`);
     }
   }
@@ -203,14 +233,7 @@ export class ReaderView extends ItemView {
 
   /** Location at the start of the visible text. */
   currentLocation(): Location | null {
-    const loc = this.view?.lastLocation;
-    const range = loc?.range;
-    if (!range || loc?.index == null) return null;
-    const doc = range.startContainer.ownerDocument;
-    const body = doc && bodyOf(doc);
-    const href = this.view.book.sections[loc.index]?.id;
-    if (!body || !href) return null;
-    return locationOfPoint(body, range.startContainer, range.startOffset, loc.index, href);
+    return visibleLocation(this.view);
   }
 
   /** The non-empty text selection in the rendered section, as Locations. */

@@ -19,6 +19,8 @@ export interface FoliateBook {
   sections: FoliateSection[];
   toc?: TocItem[];
   metadata?: { title?: unknown; language?: unknown };
+  /** Revokes the loader's object URLs. */
+  destroy?(): void;
   resolveHref(href: string): { index: number; anchor: (doc: Document) => Element | Range | number | null } | null;
 }
 
@@ -35,7 +37,8 @@ export interface RelocateDetail {
   cfi: string;
   fraction?: number;
   range?: Range;
-  index?: number;
+  /** From progress.js; view.js drops the renderer's own `index`. */
+  section?: { current: number; total: number };
   tocItem?: { label?: string; href?: string } | null;
 }
 

@@ -7,11 +7,17 @@ export function obsidianIO(app: App): VaultIO {
   const { adapter } = vault;
   const n = (p: string) => normalizePath(p);
   const file = (p: string): TFile | null => vault.getFileByPath(n(p));
+  /** Only `_system/**` may be reached through the adapter; elsewhere the vault index is authoritative. */
+  const systemPath = (p: string, op: string): string => {
+    const q = n(p);
+    if (!q.startsWith("_system/")) throw new Error(`Catena: ${op} ${q}: not an indexed vault file`);
+    return q;
+  };
 
   return {
     async read(path) {
       const f = file(path);
-      return f ? vault.read(f) : adapter.read(n(path));
+      return f ? vault.read(f) : adapter.read(systemPath(path, "read"));
     },
     readBinary(path) {
       return adapter.readBinary(n(path));
@@ -28,6 +34,7 @@ export function obsidianIO(app: App): VaultIO {
     async write(path, data) {
       const f = file(path);
       if (f) await vault.modify(f, data);
+      else if (n(path).startsWith("_system/") && (await adapter.exists(n(path)))) await adapter.write(n(path), data);
       else await vault.create(n(path), data);
     },
     async rename(a, b) {
@@ -53,7 +60,7 @@ export function obsidianIO(app: App): VaultIO {
     process(path, fn) {
       const f = file(path);
       // non-indexed paths fall back to the adapter's atomic read-modify-write
-      return f ? vault.process(f, fn) : adapter.process(n(path), fn);
+      return f ? vault.process(f, fn) : adapter.process(systemPath(path, "process"), fn);
     },
   };
 }
