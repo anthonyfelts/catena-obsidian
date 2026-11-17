@@ -7,6 +7,7 @@ import { bodyOf, rangeOf } from "../core/location";
 import { locationOfPoint, locationsOfRange } from "../core/rangeLocations";
 import { footnoteBlock, footnoteParagraphs, isNoteref } from "../core/footnotes";
 import { attachVerseMenu } from "./bibleNav";
+import { attachReaderRefs } from "./readerRefs";
 import { ensureFoliate, type FoliateView, type RelocateDetail, type SearchHit, type TocItem } from "./foliate";
 
 export const VIEW_TYPE_READER = "catena-reader";
@@ -62,6 +63,7 @@ export class ReaderView extends ItemView {
   private popover: HTMLElement | null = null;
   private searchToken = 0;
   private detachVerseMenu: (() => void) | null = null;
+  private detachRefs: (() => void) | null = null;
   private savePosition = debounce(() => this.persistPosition(), 1000, true);
 
   constructor(leaf: WorkspaceLeaf, private plugin: CatenaPlugin) {
@@ -157,6 +159,8 @@ export class ReaderView extends ItemView {
     this.closePopover();
     this.detachVerseMenu?.();
     this.detachVerseMenu = null;
+    this.detachRefs?.();
+    this.detachRefs = null;
     disposeView(this.view);
   }
 
@@ -191,6 +195,8 @@ export class ReaderView extends ItemView {
 
       this.detachVerseMenu?.();
       this.detachVerseMenu = info.kind === "bible" ? attachVerseMenu(this.plugin, this) : null;
+      this.detachRefs?.();
+      this.detachRefs = info.kind === "bible" ? null : attachReaderRefs(this.plugin, this);
 
       const target = pendingTargets.get(info.bookId);
       pendingTargets.delete(info.bookId);
@@ -409,6 +415,9 @@ body { background: ${bg} !important; color: ${fg} !important; font-size: ${size}
 ${dark ? `body * { color: inherit !important; }` : ""}
 a:any-link, a:any-link * { color: ${accent} !important; }
 ::selection { background: ${sel}; }
+span.catena-ref { cursor: pointer; border-bottom: 1px solid ${accent}; }
+span.catena-ref-guessed { border-bottom: 1px dotted ${accent}; }
+span.catena-ref:hover { background: ${sel}; }
 img, svg, video { max-width: 100%; height: auto; }
 ${dark ? `img { background-color: #fff !important; }` : ""}
 `;

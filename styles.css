@@ -103,3 +103,21 @@
 .catena-footnote-go {
   font-size: var(--font-ui-smaller);
 }
+
+/* Scripture reference popover */
+.catena-ref-popover.popover {
+  position: absolute;
+  z-index: var(--layer-popover);
+  max-height: 40%;
+  overflow-y: auto;
+  padding: var(--size-4-3) var(--size-4-4);
+}
+.catena-ref-popover-head {
+  font-weight: var(--font-semibold);
+  margin-bottom: var(--size-4-1);
+}
+.catena-ref-popover-tr {
+  color: var(--text-muted);
+  font-size: var(--font-smaller);
+  margin-top: var(--size-4-1);
+}

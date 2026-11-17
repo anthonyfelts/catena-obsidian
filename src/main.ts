@@ -1,6 +1,6 @@
 import { Notice, Plugin, TAbstractFile } from "obsidian";
 import { CatenaSettingTab, CatenaSettings, mergeSettings } from "./settings";
-import { Store, type VaultIO } from "./core/store";
+import { SafeWriter, Store, type VaultIO } from "./core/store";
 import { obsidianIO } from "./obsidianIO";
 import { parseDeepLink } from "./core/deeplink";
 import { openReader, ReaderView, VIEW_TYPE_READER } from "./ui/ReaderView";
@@ -15,11 +15,13 @@ export default class CatenaPlugin extends Plugin {
   positions: Record<string, string> = {};
   io!: VaultIO;
   store!: Store;
+  writer!: SafeWriter;
 
   async onload(): Promise<void> {
     await this.loadSettings();
     this.io = obsidianIO(this.app);
     this.store = new Store(this.io);
+    this.writer = new SafeWriter(this.io, (p) => this.store.invalidate(p));
     this.addSettingTab(new CatenaSettingTab(this.app, this));
 
     this.registerView(VIEW_TYPE_READER, (leaf) => new ReaderView(leaf, this));

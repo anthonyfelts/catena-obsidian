@@ -18,3 +18,7 @@
 - "Jude 3", "1 Cor 13:4-7", "Ps 23" typed references resolve (verse 1 for "Ps 23").
 - In a Bible reader, click (without selecting) a verse → menu with Open study page, Study notes, Highlight, Highlight + note, Copy reference at the click position. Open study page opens e.g. "Romans 8" at ^v28; Copy reference puts "Romans 8:28" on the clipboard; Study notes/Highlight items are disabled ("coming soon") until Tasks 8/10.
 - `obsidian://catena?book=<translation id>&verse=Romans 8:28` opens the reader at the verse.
+
+## Task 6
+- In Beale 1:1–20, "Dan. 2:28–30" is a solid link, "22:7" dotted (guessed); hover shows verse; *Change verse…* on one guessed ref persists across reader reopen and appears in `overrides.json`; Bauckham opens with links and no console errors; Beale section with ~1,000 refs decorates in < 1 s.
+- Also: click a ref with the setting "Study page" opens the study page at `^v<N>`, or shows a Notice when that page does not exist (no note is created); with "Reader" it opens the default Bible at the verse. Right-click a ref: *Change verse…* (prefilled), *Not a Bible reference* (link disappears), and *Undo correction* appears on a retargeted ref.
