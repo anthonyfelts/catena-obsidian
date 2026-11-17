@@ -73,3 +73,29 @@ export function compareLines(
     return { id, label, text: e ? e.text.trim() : null };
   });
 }
+
+export type SectionInfoLike = { text: string; lineStart: number; lineEnd: number };
+
+/** Verse of a rendered section; null (render nothing) when there is no section info (embeds, previews). */
+export function verseOfSectionInfo(info: SectionInfoLike | null, boldNumber: number | null): number | null {
+  if (!info) return null;
+  const lines = info.text.split("\n").slice(info.lineStart, info.lineEnd + 1);
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const m = /\^v(\d+)\s*$/.exec(lines[i]);
+    if (m) return Number(m[1]);
+  }
+  return boldNumber;
+}
+
+/** True for the first non-frontmatter, non-blank section of the page; false without section info. */
+export function isFirstContentSection(info: SectionInfoLike | null): boolean {
+  if (!info) return false;
+  const lines = info.text.split("\n");
+  let i = 0;
+  if (lines[0]?.trim() === "---") {
+    const end = lines.findIndex((l, n) => n > 0 && l.trim() === "---");
+    if (end >= 0) i = end + 1;
+  }
+  while (i < lines.length && lines[i].trim() === "") i++;
+  return info.lineStart <= i;
+}

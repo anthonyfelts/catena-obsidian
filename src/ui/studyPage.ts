@@ -2,11 +2,11 @@
  * Study-page sections: a collapsed row under each verse of a `type: study-page` note, rendered live
  * in Reading view from the indexes. Pure DOM on the rendered preview; never reads or writes the file.
  */
-import { MarkdownPostProcessorContext, Notice } from "obsidian";
+import { MarkdownPostProcessorContext, MarkdownRenderChild, Notice } from "obsidian";
 import type CatenaPlugin from "../main";
 import { noteName } from "../core/canon";
 import { isGuessed, type BookCites } from "../core/refsindex";
-import { buildChapterCites, compareLines, verseRowCounts, type ChapterCite } from "../core/studyRows";
+import { buildChapterCites, compareLines, isFirstContentSection, verseOfSectionInfo, verseRowCounts, type ChapterCite } from "../core/studyRows";
 import type { StudyNote, Target } from "../core/types";
 import { verseKey } from "../core/verses";
 import { openReader } from "./ReaderView";
@@ -62,31 +62,11 @@ function pageData(plugin: CatenaPlugin, book: string, chapter: number): Promise<
   return data;
 }
 
-/** Verse number of a rendered section: `^vN` on its source line, else the leading bold number. */
-export function verseOfSection(el: HTMLElement, ctx: MarkdownPostProcessorContext): number | null {
-  const info = ctx.getSectionInfo(el);
-  if (info) {
-    const lines = info.text.split("\n").slice(info.lineStart, info.lineEnd + 1);
-    for (let i = lines.length - 1; i >= 0; i--) {
-      const m = VERSE_ID.exec(lines[i]);
-      if (m) return Number(m[1]);
-    }
-  }
-  const b = el.querySelector("p > strong:first-child, strong");
-  const m = b && /^\d+$/.test(b.textContent?.trim() ?? "") ? Number(b.textContent!.trim()) : null;
-  return m;
-}
-
-function isFirstContentSection(el: HTMLElement, ctx: MarkdownPostProcessorContext): boolean {
-  const info = ctx.getSectionInfo(el);
-  if (!info) return !el.previousElementSibling;
-  const lines = info.text.split("\n");
-  let i = 0;
-  if (lines[0]?.trim() === "---") {
-    i = lines.findIndex((l, n) => n > 0 && l.trim() === "---") + 1;
-  }
-  while (i < lines.length && lines[i].trim() === "") i++;
-  return info.lineStart <= i;
+/** Leading bold number of the section's paragraph (only a `strong` that is its first element child). */
+function leadingBold(el: HTMLElement): number | null {
+  const strong = el.querySelector("p")?.firstElementChild;
+  const t = strong?.tagName === "STRONG" ? strong.textContent?.trim() ?? "" : "";
+  return /^\d+$/.test(t) ? Number(t) : null;
 }
 
 export function registerStudyPage(plugin: CatenaPlugin): void {
@@ -97,9 +77,11 @@ export function registerStudyPage(plugin: CatenaPlugin): void {
     const chapter = Number(fm.chapter);
     if (!book || !Number.isInteger(chapter)) return;
 
-    if (isFirstContentSection(el, ctx) && !el.querySelector(".catena-sp-toolbar")) addToolbar(el);
+    const info = ctx.getSectionInfo(el);
+    if (!info) return; // embeds / hover previews: no rows, no toolbar
+    if (isFirstContentSection(info) && !el.querySelector(".catena-sp-toolbar")) addToolbar(el);
 
-    const verse = verseOfSection(el, ctx);
+    const verse = verseOfSectionInfo(info, leadingBold(el));
     if (verse === null || el.querySelector(".catena-sp-row")) return;
     let data: PageData;
     try {
@@ -141,7 +123,7 @@ function renderRow(
   const chips = row.createDiv({ cls: "catena-sp-chips" });
   const panels = row.createDiv({ cls: "catena-sp-panels" });
   const defs: { id: SectionId; label: string; n: number | null }[] = [
-    { id: "highlights", label: "Highlights", n: counts.highlights },
+    { id: "highlights", label: "Highlights", n: null },
     { id: "cites", label: "Cited in", n: counts.cites },
     { id: "notes", label: "Study notes", n: counts.notes },
     { id: "xrefs", label: "Cross-references", n: counts.xrefs },
@@ -150,7 +132,7 @@ function renderRow(
   const sections: { setOpen: (open: boolean) => void; empty: boolean }[] = [];
   defs.forEach((d, i) => {
     if (i) chips.createSpan({ text: " · ", cls: "catena-sp-sep" });
-    const chip = chips.createEl("button", { text: d.n === null ? d.label : `${d.label} ${d.n}`, cls: "catena-sp-chip" });
+    const chip = chips.createEl("button", { text: d.n === null && d.id !== "highlights" ? d.label : `${d.label} ${d.n ?? counts.highlights}`, cls: "catena-sp-chip" });
     const empty = d.n === 0;
     if (empty) chip.addClass("is-empty");
     const panel = panels.createDiv({ cls: "catena-sp-panel" });
@@ -171,6 +153,20 @@ function renderRow(
     };
     chip.onclick = () => setOpen(panel.style.display === "none");
     sections.push({ setOpen, empty });
+    if (d.id === "highlights") {
+      // the index fills in after layout-ready and changes as notes are created: keep count and panel live
+      const child = new MarkdownRenderChild(row);
+      child.onload = () => {
+        child.register(plugin.highlights.onChange(() => {
+          chip.setText(`Highlights ${plugin.highlights.forVerse(key).length}`);
+          if (rendered) {
+            panel.empty();
+            void renderHighlights(plugin, panel, key);
+          }
+        }));
+      };
+      ctx.addChild(child);
+    }
   });
   row.addEventListener(ALL_EVENT, (e) => sections.forEach((s) => s.setOpen((e as CustomEvent<boolean>).detail)));
 }

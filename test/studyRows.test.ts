@@ -63,3 +63,23 @@ describe("compareLines", () => {
     ]);
   });
 });
+
+import { isFirstContentSection, verseOfSectionInfo } from "../src/core/studyRows";
+
+describe("section decisions", () => {
+  const text = "---\ntype: study-page\n---\n# Rev 1\n\n**1** a ^v1\n\n**2** b";
+  const info = (lineStart: number, lineEnd = lineStart) => ({ text, lineStart, lineEnd });
+  it("renders nothing without section info", () => {
+    expect(verseOfSectionInfo(null, 3)).toBeNull();
+    expect(isFirstContentSection(null)).toBe(false);
+  });
+  it("reads ^vN from the section's lines, falls back to the bold number only with info", () => {
+    expect(verseOfSectionInfo(info(5), null)).toBe(1);
+    expect(verseOfSectionInfo(info(7), 2)).toBe(2);
+    expect(verseOfSectionInfo(info(7), null)).toBeNull();
+  });
+  it("first content section skips frontmatter and blanks", () => {
+    expect(isFirstContentSection(info(3))).toBe(true);
+    expect(isFirstContentSection(info(5))).toBe(false);
+  });
+});
