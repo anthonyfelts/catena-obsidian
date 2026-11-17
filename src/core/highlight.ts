@@ -174,8 +174,10 @@ const NOTES_RE = /^## Notes[ \t]*$/m;
 /**
  * Rewrite only the `## Kindle note` section of a whole note. Everything from `## Notes` on is
  * untouched. Missing section: inserted directly before `## Notes`, else at end of file.
+ * `applied: false` (body returned unchanged) only when there is no `## Notes`, no Kindle section and
+ * no trailing newline; Task 11 callers report "Kindle note not written: note has no ## Notes section".
  */
-export function replaceKindleSection(body: string, text: string): string {
+export function replaceKindleSection(body: string, text: string): { text: string; applied: boolean } {
   const fm = FM_RE.exec(body);
   const head = fm ? fm[0] : "";
   const rest = body.slice(head.length);
@@ -184,12 +186,12 @@ export function replaceKindleSection(body: string, text: string): string {
   if (k) {
     const after = rest.slice(k.index + k[0].length);
     const next = /\r?\n## /.exec(after);
-    if (!next) return head + rest.slice(0, k.index) + section;
+    if (!next) return { text: head + rest.slice(0, k.index) + section, applied: true };
     const tail = rest.slice(k.index + k[0].length + next.index + 1);
-    return head + rest.slice(0, k.index) + section + "\n" + tail;
+    return { text: head + rest.slice(0, k.index) + section + "\n" + tail, applied: true };
   }
   const n = NOTES_RE.exec(rest);
-  if (n) return head + rest.slice(0, n.index) + section + "\n" + rest.slice(n.index);
-  const sep = rest === "" || rest.endsWith("\n") ? "" : "\n";
-  return head + rest + sep + section;
+  if (n) return { text: head + rest.slice(0, n.index) + section + "\n" + rest.slice(n.index), applied: true };
+  if (rest !== "" && !rest.endsWith("\n")) return { text: body, applied: false };
+  return { text: head + rest + section, applied: true };
 }

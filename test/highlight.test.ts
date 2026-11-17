@@ -80,6 +80,7 @@ describe("renderNote / fromFrontmatter", () => {
   });
 });
 
+const rk = (b: string, t: string) => replaceKindleSection(b, t).text;
 const NOTE = (kindle: string | null, notes = "my thoughts\n\nmore\n") =>
   "---\ntype: highlight\n---\n> q\n\n" + (kindle === null ? "" : `## Kindle note\n${kindle}\n\n`) + `## Notes\n${notes}`;
 
@@ -90,50 +91,46 @@ function guard(old: string, next: string) {
 describe("replaceKindleSection", () => {
   it("replaces only the Kindle body, Notes byte-identical", () => {
     const old = NOTE("old text");
-    const next = replaceKindleSection(old, "new text");
+    const next = rk(old, "new text");
     expect(next).toBe(NOTE("new text"));
     guard(old, next);
     expect(next.slice(next.indexOf("## Notes"))).toBe(old.slice(old.indexOf("## Notes")));
   });
   it("inserts before ## Notes when missing", () => {
     const old = NOTE(null);
-    const next = replaceKindleSection(old, "from kindle");
+    const next = rk(old, "from kindle");
     expect(next).toBe(NOTE("from kindle"));
     guard(old, next);
   });
   it("handles empty text and CRLF-free Notes with owner headings", () => {
     const old = NOTE("x", "## Sub\nowner `## Kindle note` mention\n");
-    const next = replaceKindleSection(old, "");
+    const next = rk(old, "");
     guard(old, next);
     expect(next.endsWith("## Notes\n## Sub\nowner `## Kindle note` mention\n")).toBe(true);
   });
   it("EOF insertion without Notes, file ending in a newline", () => {
     for (const old of ["---\na: 1\n---\n> q\n", "> q\n\ntail\n"]) {
-      const next = replaceKindleSection(old, "kt");
+      const next = rk(old, "kt");
       guard(old, next);
       expect(next).toBe(old + "## Kindle note\nkt\n");
-      guard(next, replaceKindleSection(next, "kt2"));
-      expect(replaceKindleSection(next, "kt2")).toBe(old + "## Kindle note\nkt2\n");
+      guard(next, rk(next, "kt2"));
+      expect(rk(next, "kt2")).toBe(old + "## Kindle note\nkt2\n");
     }
   });
-  it("EOF insertion into a file with no trailing newline needs a separator newline the CURRENT guard rejects", () => {
-    // Known conflict: a heading must start a line, so a "\n" is unavoidable, but store.ts's
-    // assertOnlyMutableChanged treats it as a change outside the allowed regions. Real notes
-    // (renderNote) always end in "\n## Notes\n" so this only affects hand-made files.
+  it("no Notes, no Kindle section, no trailing newline: not applied, body unchanged", () => {
     const old = "---\na: 1\n---\n> q";
-    const next = replaceKindleSection(old, "kt");
-    expect(next).toBe(old + "\n## Kindle note\nkt\n");
-    expect(() => guard(old, next)).toThrow();
+    expect(replaceKindleSection(old, "kt")).toEqual({ text: old, applied: false });
+    expect(replaceKindleSection(NOTE(null), "kt").applied).toBe(true);
   });
   it("section at EOF (no Notes) is rewritten", () => {
     const old = "> q\n\n## Kindle note\nold";
-    const next = replaceKindleSection(old, "new");
+    const next = rk(old, "new");
     guard(old, next);
     expect(next).toBe("> q\n\n## Kindle note\nnew\n");
   });
   it("is idempotent", () => {
-    const once = replaceKindleSection(NOTE(null), "t");
-    expect(replaceKindleSection(once, "t")).toBe(once);
+    const once = rk(NOTE(null), "t");
+    expect(rk(once, "t")).toBe(once);
   });
   it("works through SafeWriter.updateHighlight", async () => {
     const files = new Map<string, string>([["Highlights/x/a.md", "> q\n"]]);
@@ -141,7 +138,7 @@ describe("replaceKindleSection", () => {
       process: async (p: string, fn: (s: string) => string) => { const n = fn(files.get(p)!); files.set(p, n); return n; },
     } as unknown as VaultIO;
     const w = new SafeWriter(io, vi.fn());
-    await w.updateHighlight("Highlights/x/a.md", (t) => replaceKindleSection(t, "hi"));
+    await w.updateHighlight("Highlights/x/a.md", (t) => rk(t, "hi"));
     expect(files.get("Highlights/x/a.md")).toBe("> q\n## Kindle note\nhi\n");
   });
 });
