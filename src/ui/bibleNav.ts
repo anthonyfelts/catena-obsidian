@@ -22,7 +22,7 @@ export type VerseMenuContext = {
 };
 
 /**
- * Hooks later tasks fill in: Task 8 sets `highlight` / `highlightNote`, Task 10 sets `studyNotes`.
+ * Hooks later tasks fill in: Task 8 sets `highlight` / `highlightNote`, Task 10 sets `studyNotes` (reveals the verse panel).
  * A menu item is enabled only once its hook is set.
  */
 export const verseMenuActions: {

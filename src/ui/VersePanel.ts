@@ -1,0 +1,230 @@
+/** Right-sidebar verse panel: follows the reader or study page and shows what the vault knows about the current verse. */
+import { debounce, editorInfoField, ItemView, MarkdownView, Notice, TFile, WorkspaceLeaf } from "obsidian";
+import { EditorView } from "@codemirror/view";
+import type CatenaPlugin from "../main";
+import { noteName } from "../core/canon";
+import { rangeOf } from "../core/location";
+import { effectiveRefs, isGuessed } from "../core/refsindex";
+import type { Ref } from "../core/types";
+import { refsInSpine, verseAtLine } from "../core/versePanel";
+import { parseVerseKey, sectionVerses, verseAtPoint, verseKey } from "../core/verses";
+import { ReaderView } from "./ReaderView";
+import { pageData, renderCites, renderHighlights, renderNotes, renderXrefs } from "./verseSections";
+
+export const VIEW_TYPE_VERSE_PANEL = "catena-verse-panel";
+
+type State =
+  | { kind: "empty" }
+  | { kind: "verse"; key: string }
+  | { kind: "refs"; refs: Ref[] };
+
+export class VersePanel extends ItemView {
+  private state: State = { kind: "empty" };
+  private token = 0;
+  private stopFollow: (() => void) | null = null;
+  private schedule = debounce(() => void this.render().catch(console.error), 150, true);
+  private follow = debounce(() => void this.followActive().catch(console.error), 150, true);
+  private followed: WorkspaceLeaf | null = null;
+
+  constructor(leaf: WorkspaceLeaf, private plugin: CatenaPlugin) {
+    super(leaf);
+  }
+
+  getViewType(): string { return VIEW_TYPE_VERSE_PANEL; }
+  getDisplayText(): string { return "Verse panel"; }
+  getIcon(): string { return "book-open-text"; }
+
+  async onOpen(): Promise<void> {
+    this.contentEl.addClass("catena-vp");
+    const ws = this.app.workspace;
+    this.registerEvent(ws.on("active-leaf-change", (leaf) => this.attach(leaf)));
+    this.register(this.plugin.highlights.onChange(() => this.schedule()));
+    this.register(this.plugin.linkIndex.onChange(() => this.schedule()));
+    this.attach(ws.getMostRecentLeaf());
+    this.schedule();
+  }
+
+  async onClose(): Promise<void> {
+    this.stopFollow?.();
+    this.stopFollow = null;
+  }
+
+  /** Show a specific verse (verse menu, Reading-view click, editor cursor). */
+  setVerse(key: string): void {
+    this.state = { kind: "verse", key };
+    this.schedule();
+  }
+
+  // ---- following ---------------------------------------------------------------------------
+
+  private attach(leaf: WorkspaceLeaf | null): void {
+    if (!leaf || leaf === this.leaf || leaf === this.followed) return;
+    const view = leaf.view;
+    if (!(view instanceof ReaderView) && !(view instanceof MarkdownView)) return;
+    this.stopFollow?.();
+    this.stopFollow = null;
+    this.followed = leaf;
+    if (view instanceof ReaderView) {
+      const offs = [view.onRelocate(() => this.follow()), view.onSelectionChange(() => this.follow())];
+      this.stopFollow = () => offs.forEach((f) => f());
+    }
+    this.follow();
+  }
+
+  private async followActive(): Promise<void> {
+    const view = this.followed?.view;
+    if (view instanceof ReaderView) {
+      if (!view.view?.book) return;
+      if (view.info?.kind === "bible") {
+        const key = await readerVerse(this.plugin, view);
+        if (key) this.setVerse(key);
+        return;
+      }
+      const sel = view.selection();
+      if (!sel) { this.state = { kind: "empty" }; this.schedule(); return; }
+      const refs = await selectionRefs(this.plugin, view, sel);
+      this.state = { kind: "refs", refs };
+      this.schedule();
+    }
+    // study pages are followed by the editor extension (cursor) and Reading-view clicks
+  }
+
+  // ---- rendering ---------------------------------------------------------------------------
+
+  private async render(): Promise<void> {
+    const token = ++this.token;
+    const out = createDiv();
+    try {
+      if (this.state.kind === "empty") out.createDiv({ cls: "catena-vp-hint", text: "Select text to see its references" });
+      else if (this.state.kind === "refs") await this.renderRefs(out, this.state.refs);
+      else await this.renderVerse(out, this.state.key);
+    } catch (e) {
+      console.error("Catena verse panel:", e);
+      out.empty();
+      out.createDiv({ cls: "catena-vp-none", text: "Could not load this verse." });
+    }
+    if (token !== this.token) return;
+    this.contentEl.empty();
+    this.contentEl.append(...Array.from(out.childNodes));
+  }
+
+  private async renderVerse(out: HTMLElement, key: string): Promise<void> {
+    const v = parseVerseKey(key);
+    if (!v) return void out.createDiv({ cls: "catena-vp-hint", text: key });
+    out.createDiv({ cls: "catena-vp-title", text: key });
+    const data = await pageData(this.plugin, v.book, v.chapter);
+    const section = (title: string, n: number) => {
+      const s = out.createDiv({ cls: "catena-vp-section" });
+      s.createDiv({ cls: "catena-vp-section-title", text: `${title} (${n})` });
+      const body = s.createDiv({ cls: "catena-sp-panel" });
+      if (!n) body.createDiv({ cls: "catena-vp-none", text: "None" });
+      return body;
+    };
+    const highlights = this.plugin.highlights.forVerse(key);
+    await renderHighlights(this.plugin, section("Your highlights", highlights.length), key);
+    const notes = data.notes[key] ?? [];
+    await renderNotes(this.plugin, section("Study notes", notes.length), data, key);
+    const xrefs = data.xrefs[key] ?? [];
+    renderXrefs(this.plugin, "", section("Cross-references", xrefs.length), data, key);
+    const cites = data.cites.get(key) ?? [];
+    renderCites(this.plugin, section("Cited in", cites.length), data, key);
+    const backlinks = this.plugin.linkIndex.forVerse(noteName(v.book, v.chapter), v.verse);
+    const mine = section("Your notes", backlinks.length);
+    for (const path of backlinks) {
+      const f = this.app.vault.getAbstractFileByPath(path);
+      const name = f instanceof TFile ? f.basename : path;
+      const a = mine.createEl("a", { text: name, cls: "internal-link", attr: { "data-href": path, href: path } });
+      a.onclick = (e) => {
+        e.preventDefault();
+        void this.app.workspace.openLinkText(path, "", false);
+      };
+      mine.createEl("br");
+    }
+  }
+
+  private async renderRefs(out: HTMLElement, refs: Ref[]): Promise<void> {
+    out.createDiv({ cls: "catena-vp-title", text: `References in selection (${refs.length})` });
+    if (!refs.length) return void out.createDiv({ cls: "catena-vp-none", text: "None" });
+    for (const r of refs) {
+      const row = out.createDiv({ cls: "catena-vp-ref" });
+      if (isGuessed(r)) row.addClass("is-guessed");
+      const t = r.target;
+      const a = row.createEl("a", { text: r.label, cls: "catena-sp-cite-label", attr: { href: "#" } });
+      a.onclick = (e) => {
+        e.preventDefault();
+        this.setVerse(verseKey(t.book, t.chapter, t.verse));
+      };
+      if (isGuessed(r)) row.createSpan({ text: " ?", cls: "catena-sp-guess", attr: { title: "Guessed reference (no explicit book name)" } });
+      const page = noteName(t.book, t.chapter);
+      const go = row.createEl("a", { text: " · study page", cls: "catena-sp-xref", attr: { href: "#" } });
+      go.onclick = (e) => {
+        e.preventDefault(); // existence guard: never create notes from a click
+        if (!this.app.metadataCache.getFirstLinkpathDest(page, "")) { new Notice(`Catena: no study page "${page}" yet.`); return; }
+        void this.app.workspace.openLinkText(`${page}#^v${t.verse}`, "", false);
+      };
+    }
+  }
+}
+
+/** Verse at the reader's selection start, else at the top of the viewport (Bible readers). */
+async function readerVerse(plugin: CatenaPlugin, reader: ReaderView): Promise<string | null> {
+  const sel = reader.selection();
+  let doc: Document | undefined, index: number | undefined, point: Range | undefined;
+  if (sel) ({ doc, index, range: point } = sel);
+  else {
+    const range = reader.view.lastLocation?.range;
+    const loc = reader.currentLocation();
+    if (range && loc) { doc = range.startContainer.ownerDocument ?? undefined; index = loc.spine; point = range; }
+  }
+  if (!doc || index === undefined || !point) return null;
+  const d = doc, p = point;
+  const verses = sectionVerses(await plugin.store.versemap(reader.bookId), index);
+  const hit = verseAtPoint(verses, (loc) => {
+    const r = rangeOf(d, loc, loc);
+    return r ? r.compareBoundaryPoints(Range.START_TO_START, p) : 1;
+  });
+  return hit?.key ?? null;
+}
+
+/** Effective refs of a book reader whose range intersects the selection. */
+async function selectionRefs(plugin: CatenaPlugin, reader: ReaderView, sel: NonNullable<ReturnType<ReaderView["selection"]>>): Promise<Ref[]> {
+  const [refs, ov] = await Promise.all([plugin.store.refs(reader.bookId), plugin.store.overrides(reader.bookId)]);
+  const eff = effectiveRefs(refs.refs, ov.overrides);
+  return refsInSpine(eff, sel.index, (r) => {
+    const rr = rangeOf(sel.doc, r.start, r.end);
+    // ref starts before the selection ends and ends after it starts
+    return !!rr && rr.compareBoundaryPoints(Range.START_TO_END, sel.range) > 0 && rr.compareBoundaryPoints(Range.END_TO_START, sel.range) < 0;
+  });
+}
+
+/** Editor extension: reports the cursor's verse (`^vN`) of study pages to the panel. */
+export function studyCursorExtension(plugin: CatenaPlugin) {
+  return EditorView.updateListener.of((u) => {
+    if (!u.selectionSet && !u.docChanged) return;
+    const panel = plugin.versePanel;
+    const file = u.state.field(editorInfoField, false)?.file;
+    if (!panel || !file) return;
+    const fm = plugin.app.metadataCache.getFileCache(file)?.frontmatter;
+    const chapter = Number(fm?.chapter);
+    if (fm?.type !== "study-page" || typeof fm.book !== "string" || !Number.isInteger(chapter)) return;
+    const doc = u.state.doc;
+    const first = doc.lineAt(u.state.selection.main.head).number;
+    const lines: string[] = [];
+    for (let n = first; n <= doc.lines && n < first + 41; n++) lines.push(doc.line(n).text);
+    const verse = verseAtLine(lines, 0);
+    if (verse !== null) panel.setVerse(verseKey(fm.book, chapter, verse));
+  });
+}
+
+/** Open (or reuse) the panel in the right sidebar, optionally at a verse. */
+export async function revealVersePanel(plugin: CatenaPlugin, key?: string): Promise<void> {
+  const { workspace } = plugin.app;
+  let leaf: WorkspaceLeaf | null = workspace.getLeavesOfType(VIEW_TYPE_VERSE_PANEL)[0] ?? null;
+  if (!leaf) {
+    leaf = workspace.getRightLeaf(false);
+    if (!leaf) return;
+    await leaf.setViewState({ type: VIEW_TYPE_VERSE_PANEL, active: true });
+  }
+  await workspace.revealLeaf(leaf);
+  if (key) plugin.versePanel?.setVerse(key);
+}

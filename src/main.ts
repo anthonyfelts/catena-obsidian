@@ -7,6 +7,8 @@ import { openReader, ReaderView, VIEW_TYPE_READER } from "./ui/ReaderView";
 import { openGoToVerse, verseMenuActions } from "./ui/bibleNav";
 import { HighlightIndex } from "./core/highlightIndex";
 import { registerStudyPage } from "./ui/studyPage";
+import { LinkIndex } from "./core/versePanel";
+import { revealVersePanel, studyCursorExtension, VersePanel, VIEW_TYPE_VERSE_PANEL } from "./ui/VersePanel";
 import { OpenBookModal, OrphanedHighlightsModal } from "./ui/modals";
 
 type PluginData = Partial<CatenaSettings> & { positions?: Record<string, string> };
@@ -20,10 +22,19 @@ export default class CatenaPlugin extends Plugin {
   writer!: SafeWriter;
   /** Highlight notes by book and verse, from metadataCache frontmatter. */
   highlights = new HighlightIndex();
+  /** Verse-link backlinks (`[[Romans 8#^v28]]`) by note, from metadataCache links and embeds. */
+  linkIndex = new LinkIndex();
+
+  /** The open verse panel, if any. */
+  get versePanel(): VersePanel | null {
+    const v = this.app.workspace.getLeavesOfType(VIEW_TYPE_VERSE_PANEL)[0]?.view;
+    return v instanceof VersePanel ? v : null;
+  }
 
   onunload(): void {
     delete verseMenuActions.highlight;
     delete verseMenuActions.highlightNote;
+    delete verseMenuActions.studyNotes;
   }
 
   async onload(): Promise<void> {
@@ -35,6 +46,10 @@ export default class CatenaPlugin extends Plugin {
 
     this.registerView(VIEW_TYPE_READER, (leaf) => new ReaderView(leaf, this));
     registerStudyPage(this);
+    this.registerView(VIEW_TYPE_VERSE_PANEL, (leaf) => new VersePanel(leaf, this));
+    this.registerEditorExtension(studyCursorExtension(this));
+    this.addCommand({ id: "open-verse-panel", name: "Open verse panel", callback: () => void revealVersePanel(this).catch(console.error) });
+    verseMenuActions.studyNotes = (ctx) => revealVersePanel(this, ctx.key);
     this.registerHoverLinkSource("catena", { display: "Catena reader", defaultMod: false });
 
     verseMenuActions.highlight = (ctx) =>
@@ -102,6 +117,18 @@ export default class CatenaPlugin extends Plugin {
       this.registerEvent(this.app.vault.on("create", (f) => touch(f)));
       this.registerEvent(this.app.vault.on("delete", (f) => touch(f)));
       this.registerEvent(this.app.vault.on("rename", (f, old) => touch(f, old)));
+
+      // verse-link index: initial build, then follow the metadata cache
+      const indexLinks = (f: TFile, cache: { links?: { link: string }[]; embeds?: { link: string }[]; frontmatter?: Record<string, unknown> } | null) =>
+        this.linkIndex.set(f.path, [...(cache?.links ?? []), ...(cache?.embeds ?? [])], cache?.frontmatter?.type === "highlight");
+      for (const f of this.app.vault.getMarkdownFiles()) indexLinks(f, this.app.metadataCache.getFileCache(f));
+      this.registerEvent(this.app.metadataCache.on("changed", (file, _d, cache) => {
+        if (file.extension === "md") indexLinks(file, cache);
+      }));
+      this.registerEvent(this.app.metadataCache.on("deleted", (file) => this.linkIndex.delete(file.path)));
+      this.registerEvent(this.app.vault.on("rename", (f, old) => {
+        if (f instanceof TFile) this.linkIndex.rename(old, f.path);
+      }));
 
       // highlight index: initial build, then follow the metadata cache
       for (const f of this.app.vault.getMarkdownFiles()) {

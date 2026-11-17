@@ -1,0 +1,138 @@
+/** Verse sections shared by the study-page rows and the verse panel (data per chapter + renderers). */
+import { Notice } from "obsidian";
+import type CatenaPlugin from "../main";
+import { noteName } from "../core/canon";
+import { isGuessed, type BookCites } from "../core/refsindex";
+import { buildChapterCites, type ChapterCite } from "../core/studyRows";
+import { groupCitesByBook, page } from "../core/versePanel";
+import type { StudyNote, Target } from "../core/types";
+import { openReader } from "./ReaderView";
+
+export type NoteItem = StudyNote & { bibleId: string; source: string };
+export type XrefItem = { target: Target; label: string };
+
+export type PageData = {
+  cites: Map<string, ChapterCite[]>;
+  notes: Record<string, NoteItem[]>;
+  xrefs: Record<string, XrefItem[]>;
+  titles: Map<string, string>;
+};
+
+const pageCache = new Map<string, { version: number; data: Promise<PageData> }>();
+
+/** Per-chapter maps, built once per (store version, chapter) and shared by every verse row. */
+export function pageData(plugin: CatenaPlugin, book: string, chapter: number): Promise<PageData> {
+  const store = plugin.store;
+  const key = `${book} ${chapter}`;
+  const hit = pageCache.get(key);
+  if (hit && hit.version === store.version) return hit.data;
+  const data = (async (): Promise<PageData> => {
+    const infos = await store.books();
+    const titles = new Map(infos.map((b) => [b.bookId, b.title]));
+    const books: BookCites[] = [];
+    for (const b of infos) {
+      if (b.kind !== "book") continue;
+      try {
+        const [refs, cites, overrides] = await Promise.all([store.refs(b.bookId), store.cites(b.bookId), store.overrides(b.bookId)]);
+        books.push({ bookId: b.bookId, cites, refs: refs.refs, overrides: overrides.overrides });
+      } catch { /* book without a refs index */ }
+    }
+    const prefix = `${key}:`;
+    const notes: Record<string, NoteItem[]> = {};
+    for (const set of await store.studyNoteSets().catch(() => [])) {
+      for (const [k, arr] of Object.entries(set.notes)) {
+        if (k.startsWith(prefix)) (notes[k] ??= []).push(...arr.map((n) => ({ ...n, bibleId: set.bibleId, source: set.source })));
+      }
+    }
+    const xrefs: Record<string, XrefItem[]> = {};
+    for (const [k, arr] of Object.entries(await store.xrefs().catch(() => ({} as Record<string, XrefItem[]>)))) {
+      if (k.startsWith(prefix)) xrefs[k] = arr;
+    }
+    return { cites: buildChapterCites(books, book, chapter), notes, xrefs, titles };
+  })();
+  pageCache.set(key, { version: store.version, data });
+  data.catch(() => pageCache.delete(key));
+  return data;
+}
+
+
+export async function renderHighlights(plugin: CatenaPlugin, panel: HTMLElement, key: string): Promise<void> {
+  const s = await plugin.store.settings().catch(() => null);
+  for (const { path, h } of plugin.highlights.forVerse(key)) {
+    const item = panel.createDiv({ cls: "catena-sp-item" });
+    item.createDiv({ cls: "catena-sp-quote", text: `“${h.quote.trim()}”` });
+    const tr = h.translation ? (s?.translations[h.translation] ?? h.translation) : h.bookTitle;
+    const meta = item.createDiv({ cls: "catena-sp-meta" });
+    meta.createSpan({ text: `${tr} · ${h.origin} · ` });
+    const a = meta.createEl("a", { text: "Open note", cls: "internal-link", attr: { "data-href": path, href: path } });
+    a.onclick = (e) => {
+      e.preventDefault();
+      void plugin.app.workspace.openLinkText(path, "", false);
+    };
+  }
+}
+
+export function renderCites(plugin: CatenaPlugin, panel: HTMLElement, data: PageData, key: string): void {
+  const groups = groupCitesByBook(data.cites.get(key) ?? []);
+  for (const [bookId, items] of groups) {
+    const g = panel.createDiv({ cls: "catena-sp-group" });
+    g.createDiv({ cls: "catena-sp-group-title", text: data.titles.get(bookId) ?? bookId });
+    const list = g.createDiv();
+    const draw = (batch: ChapterCite[]) => {
+      for (const { ref } of batch) {
+        const item = list.createDiv({ cls: "catena-sp-item catena-sp-cite" });
+        if (isGuessed(ref)) item.addClass("is-guessed");
+        const link = item.createEl("a", { text: ref.label, cls: "catena-sp-cite-label", attr: { href: "#" } });
+        link.onclick = (e) => {
+          e.preventDefault();
+          void openReader(plugin, bookId, { loc: ref.start }).catch(console.error);
+        };
+        if (isGuessed(ref)) item.createSpan({ text: " ?", cls: "catena-sp-guess", attr: { title: "Guessed reference (no explicit book name)" } });
+        if (ref.snippet) item.createDiv({ cls: "catena-sp-snippet", text: ref.snippet });
+      }
+    };
+    const first = page(items);
+    draw(first.items);
+    if (first.remaining > 0) {
+      const more = g.createEl("button", { text: `Show more (${first.remaining})`, cls: "catena-sp-more" });
+      more.onclick = () => {
+        draw(items.slice(first.items.length));
+        more.remove();
+      };
+    }
+  }
+}
+
+export async function renderNotes(plugin: CatenaPlugin, panel: HTMLElement, data: PageData, key: string): Promise<void> {
+  const v = key.match(/^(.+) (\d+):(\d+)$/);
+  for (const n of data.notes[key] ?? []) {
+    const item = panel.createDiv({ cls: "catena-sp-item" });
+    item.createDiv({ cls: "catena-sp-meta", text: n.source });
+    const e = v ? await plugin.store.verse(n.bibleId, v[1], Number(v[2]), Number(v[3])).catch(() => null) : null;
+    if (e) item.createDiv({ cls: "catena-sp-verse", text: e.text.trim() });
+    if (n.label) item.createDiv({ cls: "catena-sp-note-label", text: n.label });
+    item.createDiv({ cls: "catena-sp-snippet", text: n.preview });
+    const open = item.createEl("button", { text: "Open in study Bible", cls: "catena-sp-more" });
+    open.onclick = () => void openReader(plugin, n.bibleId, { loc: n.start }).catch(console.error);
+  }
+}
+
+export function renderXrefs(plugin: CatenaPlugin, sourcePath: string, panel: HTMLElement, data: PageData, key: string): void {
+  const wrap = panel.createDiv({ cls: "catena-sp-xrefs" });
+  for (const x of data.xrefs[key] ?? []) {
+    const name = noteName(x.target.book, x.target.chapter);
+    const href = `${name}#^v${x.target.verse}`;
+    const a = wrap.createEl("a", { text: x.label, cls: "internal-link catena-sp-xref", attr: { "data-href": href, href } });
+    a.onclick = (e) => {
+      // existence guard: never create notes from a click
+      e.preventDefault();
+      e.stopPropagation();
+      if (!plugin.app.metadataCache.getFirstLinkpathDest(name, sourcePath)) {
+        new Notice(`Catena: no study page "${name}" yet.`);
+        return;
+      }
+      void plugin.app.workspace.openLinkText(href, sourcePath, false);
+    };
+  }
+}
+

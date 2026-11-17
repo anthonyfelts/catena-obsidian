@@ -56,6 +56,8 @@ export class ReaderView extends ItemView {
   private readyPromise: Promise<void> = Promise.resolve();
   private loadToken = 0;
   private sectionCbs = new Set<(index: number, doc: Document) => void>();
+  private relocateCbs = new Set<() => void>();
+  private selectionCbs = new Set<() => void>();
   private host!: HTMLElement;
   private tocSelect!: HTMLSelectElement;
   private searchInput!: HTMLInputElement;
@@ -186,7 +188,7 @@ export class ReaderView extends ItemView {
       this.host.empty();
       this.host.appendChild(view);
       view.addEventListener("load", (e) => this.onSectionLoaded((e as CustomEvent).detail));
-      view.addEventListener("relocate", (e) => this.onRelocate((e as CustomEvent<RelocateDetail>).detail));
+      view.addEventListener("relocate", (e) => this.handleRelocate((e as CustomEvent<RelocateDetail>).detail));
       view.addEventListener("link", (e) => this.onLink(e as CustomEvent));
       await view.open(file);
       if (token !== this.loadToken) {
@@ -268,6 +270,18 @@ export class ReaderView extends ItemView {
     return () => this.sectionCbs.delete(cb);
   }
 
+  /** Called when the visible position changes; returns a disposer. */
+  onRelocate(cb: () => void): () => void {
+    this.relocateCbs.add(cb);
+    return () => this.relocateCbs.delete(cb);
+  }
+
+  /** Called when the text selection in a rendered section changes; returns a disposer. */
+  onSelectionChange(cb: () => void): () => void {
+    this.selectionCbs.add(cb);
+    return () => this.selectionCbs.delete(cb);
+  }
+
   /** Location at the start of the visible text. */
   currentLocation(): Location | null {
     return visibleLocation(this.view);
@@ -333,13 +347,21 @@ export class ReaderView extends ItemView {
   private onSectionLoaded({ doc, index }: { doc: Document; index: number }): void {
     doc.addEventListener("keydown", (e) => this.onKey(e));
     doc.addEventListener("pointerdown", () => this.closePopover());
+    doc.addEventListener("selectionchange", () => this.emit(this.selectionCbs));
     for (const cb of this.sectionCbs) {
       try { cb(index, doc); } catch (e) { console.error(e); }
     }
   }
 
-  private onRelocate(detail: RelocateDetail): void {
+  private emit(cbs: Set<() => void>): void {
+    for (const cb of cbs) {
+      try { cb(); } catch (e) { console.error(e); }
+    }
+  }
+
+  private handleRelocate(detail: RelocateDetail): void {
     this.lastCfi = detail.cfi;
+    this.emit(this.relocateCbs);
     this.savePosition();
     const href = detail.tocItem?.href;
     if (href && Array.from(this.tocSelect.options).some((o) => o.value === href)) this.tocSelect.value = href;

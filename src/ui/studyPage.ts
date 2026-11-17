@@ -2,65 +2,14 @@
  * Study-page sections: a collapsed row under each verse of a `type: study-page` note, rendered live
  * in Reading view from the indexes. Pure DOM on the rendered preview; never reads or writes the file.
  */
-import { MarkdownPostProcessorContext, MarkdownRenderChild, Notice } from "obsidian";
+import { MarkdownPostProcessorContext, MarkdownRenderChild } from "obsidian";
 import type CatenaPlugin from "../main";
-import { noteName } from "../core/canon";
-import { isGuessed, type BookCites } from "../core/refsindex";
-import { buildChapterCites, compareLines, isFirstContentSection, verseOfSectionInfo, verseRowCounts, type ChapterCite } from "../core/studyRows";
-import type { StudyNote, Target } from "../core/types";
+import { compareLines, isFirstContentSection, verseOfSectionInfo, verseRowCounts } from "../core/studyRows";
 import { verseKey } from "../core/verses";
-import { openReader } from "./ReaderView";
+import { pageData, renderCites, renderHighlights, renderNotes, renderXrefs, type PageData } from "./verseSections";
 
-const CITES_PAGE = 20;
 const ALL_EVENT = "catena-sp-all";
 const VERSE_ID = /\^v(\d+)\s*$/;
-
-type NoteItem = StudyNote & { bibleId: string; source: string };
-type XrefItem = { target: Target; label: string };
-
-type PageData = {
-  cites: Map<string, ChapterCite[]>;
-  notes: Record<string, NoteItem[]>;
-  xrefs: Record<string, XrefItem[]>;
-  titles: Map<string, string>;
-};
-
-const pageCache = new Map<string, { version: number; data: Promise<PageData> }>();
-
-/** Per-chapter maps, built once per (store version, chapter) and shared by every verse row. */
-function pageData(plugin: CatenaPlugin, book: string, chapter: number): Promise<PageData> {
-  const store = plugin.store;
-  const key = `${book} ${chapter}`;
-  const hit = pageCache.get(key);
-  if (hit && hit.version === store.version) return hit.data;
-  const data = (async (): Promise<PageData> => {
-    const infos = await store.books();
-    const titles = new Map(infos.map((b) => [b.bookId, b.title]));
-    const books: BookCites[] = [];
-    for (const b of infos) {
-      if (b.kind !== "book") continue;
-      try {
-        const [refs, cites, overrides] = await Promise.all([store.refs(b.bookId), store.cites(b.bookId), store.overrides(b.bookId)]);
-        books.push({ bookId: b.bookId, cites, refs: refs.refs, overrides: overrides.overrides });
-      } catch { /* book without a refs index */ }
-    }
-    const prefix = `${key}:`;
-    const notes: Record<string, NoteItem[]> = {};
-    for (const set of await store.studyNoteSets().catch(() => [])) {
-      for (const [k, arr] of Object.entries(set.notes)) {
-        if (k.startsWith(prefix)) (notes[k] ??= []).push(...arr.map((n) => ({ ...n, bibleId: set.bibleId, source: set.source })));
-      }
-    }
-    const xrefs: Record<string, XrefItem[]> = {};
-    for (const [k, arr] of Object.entries(await store.xrefs().catch(() => ({} as Record<string, XrefItem[]>)))) {
-      if (k.startsWith(prefix)) xrefs[k] = arr;
-    }
-    return { cites: buildChapterCites(books, book, chapter), notes, xrefs, titles };
-  })();
-  pageCache.set(key, { version: store.version, data });
-  data.catch(() => pageCache.delete(key));
-  return data;
-}
 
 /** Leading bold number of the section's paragraph (only a `strong` that is its first element child). */
 function leadingBold(el: HTMLElement): number | null {
@@ -91,6 +40,8 @@ export function registerStudyPage(plugin: CatenaPlugin): void {
       return;
     }
     renderRow(plugin, ctx, el, data, book, chapter, verse);
+    // Reading view has no cursor: a click on the verse sets the verse panel's verse
+    el.addEventListener("click", () => plugin.versePanel?.setVerse(verseKey(book, chapter, verse)));
   });
 }
 
@@ -178,92 +129,8 @@ async function renderSection(
     case "highlights": return renderHighlights(plugin, panel, key);
     case "cites": return renderCites(plugin, panel, data, key);
     case "notes": return renderNotes(plugin, panel, data, key);
-    case "xrefs": return renderXrefs(plugin, ctx, panel, data, key);
+    case "xrefs": return renderXrefs(plugin, ctx.sourcePath, panel, data, key);
     case "compare": return renderCompare(plugin, panel, key);
-  }
-}
-
-async function renderHighlights(plugin: CatenaPlugin, panel: HTMLElement, key: string): Promise<void> {
-  const s = await plugin.store.settings().catch(() => null);
-  for (const { path, h } of plugin.highlights.forVerse(key)) {
-    const item = panel.createDiv({ cls: "catena-sp-item" });
-    item.createDiv({ cls: "catena-sp-quote", text: `“${h.quote.trim()}”` });
-    const tr = h.translation ? (s?.translations[h.translation] ?? h.translation) : h.bookTitle;
-    const meta = item.createDiv({ cls: "catena-sp-meta" });
-    meta.createSpan({ text: `${tr} · ${h.origin} · ` });
-    const a = meta.createEl("a", { text: "Open note", cls: "internal-link", attr: { "data-href": path, href: path } });
-    a.onclick = (e) => {
-      e.preventDefault();
-      void plugin.app.workspace.openLinkText(path, "", false);
-    };
-  }
-}
-
-function renderCites(plugin: CatenaPlugin, panel: HTMLElement, data: PageData, key: string): void {
-  const groups = new Map<string, ChapterCite[]>();
-  for (const c of data.cites.get(key) ?? []) {
-    const l = groups.get(c.bookId);
-    if (l) l.push(c); else groups.set(c.bookId, [c]);
-  }
-  for (const [bookId, items] of groups) {
-    const g = panel.createDiv({ cls: "catena-sp-group" });
-    g.createDiv({ cls: "catena-sp-group-title", text: data.titles.get(bookId) ?? bookId });
-    const list = g.createDiv();
-    const draw = (from: number, to: number) => {
-      for (const { ref } of items.slice(from, to)) {
-        const item = list.createDiv({ cls: "catena-sp-item catena-sp-cite" });
-        if (isGuessed(ref)) item.addClass("is-guessed");
-        const link = item.createEl("a", { text: ref.label, cls: "catena-sp-cite-label", attr: { href: "#" } });
-        link.onclick = (e) => {
-          e.preventDefault();
-          void openReader(plugin, bookId, { loc: ref.start }).catch(console.error);
-        };
-        if (isGuessed(ref)) item.createSpan({ text: " ?", cls: "catena-sp-guess", attr: { title: "Guessed reference (no explicit book name)" } });
-        if (ref.snippet) item.createDiv({ cls: "catena-sp-snippet", text: ref.snippet });
-      }
-    };
-    draw(0, CITES_PAGE);
-    if (items.length > CITES_PAGE) {
-      let shown = CITES_PAGE;
-      const more = g.createEl("button", { text: `Show more (${items.length - shown})`, cls: "catena-sp-more" });
-      more.onclick = () => {
-        draw(shown, items.length);
-        more.remove();
-      };
-    }
-  }
-}
-
-async function renderNotes(plugin: CatenaPlugin, panel: HTMLElement, data: PageData, key: string): Promise<void> {
-  const v = key.match(/^(.+) (\d+):(\d+)$/);
-  for (const n of data.notes[key] ?? []) {
-    const item = panel.createDiv({ cls: "catena-sp-item" });
-    item.createDiv({ cls: "catena-sp-meta", text: n.source });
-    const e = v ? await plugin.store.verse(n.bibleId, v[1], Number(v[2]), Number(v[3])).catch(() => null) : null;
-    if (e) item.createDiv({ cls: "catena-sp-verse", text: e.text.trim() });
-    if (n.label) item.createDiv({ cls: "catena-sp-note-label", text: n.label });
-    item.createDiv({ cls: "catena-sp-snippet", text: n.preview });
-    const open = item.createEl("button", { text: "Open in study Bible", cls: "catena-sp-more" });
-    open.onclick = () => void openReader(plugin, n.bibleId, { loc: n.start }).catch(console.error);
-  }
-}
-
-function renderXrefs(plugin: CatenaPlugin, ctx: MarkdownPostProcessorContext, panel: HTMLElement, data: PageData, key: string): void {
-  const wrap = panel.createDiv({ cls: "catena-sp-xrefs" });
-  for (const x of data.xrefs[key] ?? []) {
-    const name = noteName(x.target.book, x.target.chapter);
-    const href = `${name}#^v${x.target.verse}`;
-    const a = wrap.createEl("a", { text: x.label, cls: "internal-link catena-sp-xref", attr: { "data-href": href, href } });
-    a.onclick = (e) => {
-      // existence guard: never create notes from a click
-      e.preventDefault();
-      e.stopPropagation();
-      if (!plugin.app.metadataCache.getFirstLinkpathDest(name, ctx.sourcePath)) {
-        new Notice(`Catena: no study page "${name}" yet.`);
-        return;
-      }
-      void plugin.app.workspace.openLinkText(href, ctx.sourcePath, false);
-    };
   }
 }
 

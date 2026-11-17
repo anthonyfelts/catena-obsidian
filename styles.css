@@ -157,3 +157,11 @@
 .catena-sp-compare-label { font-weight: var(--font-semibold); }
 .catena-sp-absent { font-style: italic; color: var(--text-faint); }
 .catena-sp-more { font-size: inherit; height: auto; padding: 0 var(--size-4-2); }
+
+/* verse panel */
+.catena-vp { padding: var(--size-4-2) var(--size-4-3); font-size: var(--font-smaller); }
+.catena-vp-title { font-weight: var(--font-semibold); font-size: var(--font-ui-medium); margin-bottom: var(--size-4-2); }
+.catena-vp-hint, .catena-vp-none { color: var(--text-faint); }
+.catena-vp-section { margin-bottom: var(--size-4-3); }
+.catena-vp-section-title { font-weight: var(--font-semibold); color: var(--text-muted); margin-bottom: var(--size-4-1); }
+.catena-vp-ref { margin-bottom: var(--size-4-2); }
