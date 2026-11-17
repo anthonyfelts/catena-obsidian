@@ -213,3 +213,15 @@ describe("patchFrontmatter (re-anchoring / status / color; frontmatter only)", (
     expect(patchFrontmatter("no fm\n", { status: "orphaned" })).toBe("no fm\n");
   });
 });
+
+describe("patchFrontmatter koreader", () => {
+  it("replaces or adds the koreader block, keeping other bytes", () => {
+    const h = { ...base(), origin: "koreader" as const, koreader: { datetime: "d", pos0: "p0", pos1: "p1" } };
+    const note = renderNote(h, "[x](y)");
+    expect(patchFrontmatter(note, { koreader: h.koreader })).toBe(note);
+    const next = patchFrontmatter(note, { koreader: { ...h.koreader, pos1: "p2" } });
+    expect(next).toBe(note.replace('pos1: "p1"', 'pos1: "p2"'));
+    const plain = renderNote(base(), "[x](y)");
+    expect(fmOf(patchFrontmatter(plain, { koreader: h.koreader })).koreader).toEqual(h.koreader);
+  });
+});

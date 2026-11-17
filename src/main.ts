@@ -1,4 +1,4 @@
-import { Notice, Plugin, TAbstractFile, TFile } from "obsidian";
+import { Notice, Platform, Plugin, TAbstractFile, TFile } from "obsidian";
 import { CatenaSettingTab, CatenaSettings, mergeSettings } from "./settings";
 import { SafeWriter, Store, type VaultIO } from "./core/store";
 import { obsidianIO } from "./obsidianIO";
@@ -10,13 +10,17 @@ import { registerStudyPage } from "./ui/studyPage";
 import { LinkIndex } from "./core/versePanel";
 import { revealVersePanel, studyCursorExtension, VersePanel, VIEW_TYPE_VERSE_PANEL } from "./ui/VersePanel";
 import { OpenBookModal, OrphanedHighlightsModal } from "./ui/modals";
+import type { FingerprintCache } from "./core/koreader";
+import { importKoreader } from "./ui/koreaderImport";
 
-type PluginData = Partial<CatenaSettings> & { positions?: Record<string, string> };
+type PluginData = Partial<CatenaSettings> & { positions?: Record<string, string>; kindleFingerprints?: FingerprintCache };
 
 export default class CatenaPlugin extends Plugin {
   settings!: CatenaSettings;
   /** Last reader position (CFI) per bookId. */
   positions: Record<string, string> = {};
+  /** Content fingerprints of Kindle EPUBs by path (reused while size and mtime match). */
+  kindleFingerprints: FingerprintCache = {};
   io!: VaultIO;
   store!: Store;
   writer!: SafeWriter;
@@ -93,6 +97,19 @@ export default class CatenaPlugin extends Plugin {
     });
 
     this.addCommand({
+      id: "import-kindle",
+      name: "Import from Kindle",
+      checkCallback: (checking) => {
+        if (!Platform.isDesktopApp) return false;
+        if (!checking) void importKoreader(this, this.settings.kindleRoot).catch((e) => {
+          console.error(e);
+          new Notice(`Catena: Kindle import failed (${(e as Error).message}).`);
+        });
+        return true;
+      },
+    });
+
+    this.addCommand({
       id: "go-to-verse",
       name: "Go to verse…",
       callback: () => void openGoToVerse(this).catch(console.error),
@@ -153,8 +170,9 @@ export default class CatenaPlugin extends Plugin {
 
   async loadSettings(): Promise<void> {
     const data = ((await this.loadData()) ?? {}) as PluginData;
-    const { positions, ...settings } = data;
+    const { positions, kindleFingerprints, ...settings } = data;
     this.positions = positions && typeof positions === "object" ? { ...positions } : {};
+    this.kindleFingerprints = kindleFingerprints && typeof kindleFingerprints === "object" ? { ...kindleFingerprints } : {};
     this.settings = mergeSettings(settings);
   }
 
@@ -163,7 +181,7 @@ export default class CatenaPlugin extends Plugin {
   }
 
   async savePluginData(): Promise<void> {
-    const data: PluginData = { ...this.settings, positions: this.positions };
+    const data: PluginData = { ...this.settings, positions: this.positions, kindleFingerprints: this.kindleFingerprints };
     await this.saveData(data);
   }
 }

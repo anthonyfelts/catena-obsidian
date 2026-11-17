@@ -1,0 +1,516 @@
+/**
+ * KOReader highlight import (one-way, read-only): sidecar annotations -> highlight notes.
+ *
+ * Pure with respect to Obsidian: the Kindle is reached through `KindleFS` (Node `fs.promises`
+ * read-only calls in production, see ui/koreaderImport.ts) and the vault through VaultIO / Store /
+ * SafeWriter. Nothing is ever written to the Kindle; after the import every sidecar is re-stat'ed
+ * and re-hashed, and any difference is reported as an error.
+ *
+ * Colour map (KOReader highlight colour -> Catena colour; unknown or missing -> yellow):
+ *   yellow, orange, gray -> yellow   (gray is KOReader's default on e-ink)
+ *   green, olive         -> green
+ *   cyan, blue           -> blue
+ *   red                  -> pink
+ *   purple               -> purple
+ */
+import type { HighlightColor } from "../settings";
+import { deepLink } from "./deeplink";
+import { contentFingerprint, readEntries, spineHrefs } from "./fingerprint";
+import {
+  koreaderId, notePath, patchFrontmatter, renderNote, replaceKindleSection, shortTitleOf,
+  type FrontmatterPatch, type Highlight, type HLocation,
+} from "./highlight";
+import { bibleVerseKeys, bookVerseKeys } from "./highlightVerses";
+import type { HighlightIndex } from "./highlightIndex";
+import { bodyOf, fromXPointer, rangeOf } from "./location";
+import { parseLuaTable } from "./lua";
+import { effectiveRefs } from "./refsindex";
+import { buildSectionText, isBibleNoteAnchor, rangeQuote, sameQuote, selectorForRange } from "./sectionText";
+import { parseFrontmatter, type SafeWriter, type Store, type VaultIO } from "./store";
+import type { BookInfo, Location, Manifest } from "./types";
+import { sectionVerses } from "./verses";
+
+// ---- sidecar -> annotations --------------------------------------------------------------------
+
+export type KoAnnotation = {
+  datetime: string;
+  pos0: string;
+  pos1: string;
+  text: string;
+  note?: string;
+  color?: string;
+  drawer?: string;
+  chapter?: string;
+  pageno?: number;
+};
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
+
+/** Values of a Lua table (array or integer-keyed object) in key order. */
+function seq(v: unknown): unknown[] {
+  if (Array.isArray(v)) return v;
+  if (!isObj(v)) return [];
+  return Object.keys(v)
+    .filter((k) => /^-?\d+(\.\d+)?$/.test(k))
+    .sort((a, b) => Number(a) - Number(b))
+    .map((k) => v[k]);
+}
+
+function annotation(a: unknown, pageno?: number): KoAnnotation | null {
+  if (!isObj(a)) return null;
+  const datetime = str(a.datetime), pos0 = str(a.pos0), pos1 = str(a.pos1), text = str(a.text);
+  // bookmarks have no pos0/pos1; PDF highlights have tables there
+  if (!datetime || !pos0 || !pos1 || text === undefined || !text.trim()) return null;
+  const out: KoAnnotation = { datetime, pos0, pos1, text };
+  const note = str(a.note);
+  if (note !== undefined && note !== "") out.note = note;
+  for (const k of ["color", "drawer", "chapter"] as const) {
+    const s = str(a[k]);
+    if (s !== undefined) out[k] = s;
+  }
+  const p = typeof a.pageno === "number" ? a.pageno : pageno;
+  if (p !== undefined) out.pageno = p;
+  return out;
+}
+
+/**
+ * Highlights of a parsed sidecar: the `annotations` table (KOReader >= 2024); else the legacy
+ * `highlight` table (`{[page] = {[i] = {...}}}`, notes not mapped). Bookmarks are ignored.
+ */
+export function annotationsFrom(sidecar: unknown): KoAnnotation[] {
+  if (!isObj(sidecar)) return [];
+  const out: KoAnnotation[] = [];
+  if (sidecar.annotations !== undefined) {
+    for (const a of seq(sidecar.annotations)) {
+      const k = annotation(a);
+      if (k) out.push(k);
+    }
+    return out;
+  }
+  if (isObj(sidecar.highlight) || Array.isArray(sidecar.highlight)) {
+    const pages = sidecar.highlight as Record<string, unknown> | unknown[];
+    const keys = Array.isArray(pages) ? pages.map((_, i) => String(i + 1)) : Object.keys(pages);
+    for (const page of keys.filter((k) => /^\d+$/.test(k)).sort((a, b) => Number(a) - Number(b))) {
+      const items = Array.isArray(pages) ? pages[Number(page) - 1] : pages[page];
+      for (const a of seq(items)) {
+        const k = annotation(a, Number(page));
+        if (k) {
+          delete k.note;
+          out.push(k);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+export const KOREADER_COLORS: Record<string, HighlightColor> = {
+  yellow: "yellow", orange: "yellow", gray: "yellow",
+  green: "green", olive: "green",
+  cyan: "blue", blue: "blue",
+  red: "pink",
+  purple: "purple",
+};
+
+export function mapColor(c: string | undefined): HighlightColor {
+  const k = (c ?? "").trim().toLowerCase();
+  return Object.prototype.hasOwnProperty.call(KOREADER_COLORS, k) ? KOREADER_COLORS[k] : "yellow";
+}
+
+/** `2026-11-16 14:02:03` -> `2026-11-16T14:02` (the `created` format of highlight notes). */
+export function koCreated(datetime: string): string {
+  const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/.exec(datetime.trim());
+  return m ? `${m[1]}T${m[2]}` : datetime;
+}
+
+/**
+ * XPointers -> Locations (no CFI; the reader adds it). Unsupported XPointers (e.g. element
+ * positions without `text()`) give a collapsed placeholder at the start of the right spine item:
+ * the reader's re-anchoring then finds the highlight by its quote.
+ */
+export function koreaderLocations(
+  a: Pick<KoAnnotation, "pos0" | "pos1">, hrefs: string[],
+): { start: HLocation; end: HLocation; resolved: boolean } {
+  try {
+    const start = fromXPointer(a.pos0, hrefs);
+    const end = fromXPointer(a.pos1, hrefs);
+    return { start, end, resolved: true };
+  } catch {
+    const m = /^\/body\/DocFragment\[(\d+)\]/.exec(a.pos0);
+    const n = m ? Number(m[1]) - 1 : 0;
+    const spine = n >= 0 && n < hrefs.length ? n : 0;
+    const start: HLocation = { spine, href: hrefs[spine] ?? "", path: "", text: 1, offset: 0 };
+    return { start, end: { ...start }, resolved: false };
+  }
+}
+
+const isPlaceholder = (h: Pick<Highlight, "start" | "end">) =>
+  h.start.path === "" && h.end.path === "" && h.start.offset === 0 && h.end.offset === 0 && h.start.spine === h.end.spine;
+
+/**
+ * The re-import transform of an existing note: frontmatter `color`, `koreader`, `status`
+ * (deleted_on_kindle -> ok), anchors only when unresolved (orphaned or placeholder), and the
+ * `## Kindle note` section. Everything else (quote, `## Notes`, …) is kept byte for byte.
+ */
+export function updatedNoteText(
+  old: string,
+  want: { color: string; koreader: NonNullable<Highlight["koreader"]>; kindleNote: string; anchors?: { start: HLocation; end: HLocation } },
+  existing?: Highlight,
+): { text: string; applied: boolean } {
+  const fm = parseFrontmatter(old);
+  const patch: FrontmatterPatch = {};
+  if (fm.color !== want.color) patch.color = want.color;
+  if (fm.status === "deleted_on_kindle") patch.status = "ok";
+  if (want.anchors && existing && (existing.status === "orphaned" || isPlaceholder(existing))) {
+    const same = JSON.stringify([existing.start, existing.end]) === JSON.stringify([want.anchors.start, want.anchors.end]);
+    if (!same) { patch.start = want.anchors.start; patch.end = want.anchors.end; }
+  }
+  let text = Object.keys(patch).length ? patchFrontmatter(old, patch) : old;
+  text = patchFrontmatter(text, { koreader: want.koreader });
+  return replaceKindleSection(text, want.kindleNote);
+}
+
+// ---- Kindle access -----------------------------------------------------------------------------
+
+export type KindleStat = { isFile: boolean; isDirectory: boolean; size: number; mtimeMs: number };
+export type KindleDirent = { name: string; isFile: boolean; isDirectory: boolean; isSymbolicLink: boolean };
+/** Read-only view of the Kindle; absolute POSIX paths. */
+export interface KindleFS {
+  /** null when the path does not exist. */
+  stat(path: string): Promise<KindleStat | null>;
+  readdir(path: string): Promise<KindleDirent[]>;
+  readFile(path: string): Promise<Uint8Array>;
+}
+
+export type FingerprintCache = Record<string, { size: number; mtimeMs: number; fingerprint: string }>;
+
+export type ImportReport = {
+  sidecars: number;
+  matched: number;
+  created: number;
+  updated: number;
+  deletedFlagged: number;
+  unmatched: string[];
+  errors: string[];
+  /** New notes whose XPointers could not be used as-is (the reader re-anchors them by quote). */
+  quoteFallback: number;
+};
+
+export type ImportDeps = {
+  kindle: KindleFS;
+  io: VaultIO;
+  store: Store;
+  writer: SafeWriter;
+  index: HighlightIndex;
+  /** Content fingerprints of Kindle EPUBs by path; entries are reused while size and mtime match. */
+  fingerprints: FingerprintCache;
+  /** XHTML parser (DOMParser); enables verses, prefix/suffix and the quote check for new notes. */
+  parseXhtml?: (xml: string) => Document | null;
+};
+
+const SYSTEM_DIRS = new Set(["system volume information", "$recycle.bin", "lost+found"]);
+const DOCUMENTS_DEPTH = 6;
+const DOCSETTINGS_DEPTH = 8;
+const SIDECAR = "metadata.epub.lua";
+
+type Found = { sidecar: string; book: string | null };
+
+async function walk(fs: KindleFS, dir: string, depth: number, max: number, out: string[]): Promise<void> {
+  let entries: KindleDirent[];
+  try { entries = await fs.readdir(dir); } catch { return; }
+  for (const e of entries) {
+    if (e.isSymbolicLink || e.name.startsWith(".") || SYSTEM_DIRS.has(e.name.toLowerCase()) || !e.isDirectory) continue;
+    const sub = `${dir}/${e.name}`;
+    if (e.name.endsWith(".sdr")) {
+      let inner: KindleDirent[] = [];
+      try { inner = await fs.readdir(sub); } catch { /* unreadable */ }
+      if (inner.some((f) => f.name === SIDECAR && f.isFile && !f.isSymbolicLink)) out.push(`${sub}/${SIDECAR}`);
+      continue;
+    }
+    if (depth + 1 <= max) await walk(fs, sub, depth + 1, max, out);
+  }
+}
+
+async function findSidecars(fs: KindleFS, root: string): Promise<Found[]> {
+  const out: Found[] = [];
+  const docs: string[] = [];
+  await walk(fs, `${root}/documents`, 0, DOCUMENTS_DEPTH, docs);
+  for (const s of docs) out.push({ sidecar: s, book: s.slice(0, -(SIDECAR.length + 1)).replace(/\.sdr$/, ".epub") });
+  const central = `${root}/koreader/docsettings`;
+  if ((await fs.stat(central))?.isDirectory) {
+    const cs: string[] = [];
+    await walk(fs, central, 0, DOCSETTINGS_DEPTH, cs);
+    for (const s of cs) {
+      // docsettings mirrors the device path: <central>/mnt/us/documents/…/Title.sdr -> <root>/documents/…/Title.epub
+      const device = s.slice(central.length, -(SIDECAR.length + 1)).replace(/\.sdr$/, ".epub");
+      out.push({ sidecar: s, book: device.startsWith("/mnt/us/") ? root + device.slice("/mnt/us".length) : null });
+    }
+  }
+  return out;
+}
+
+/** stat of a regular file that is not a symlink (checked through its parent's directory listing). */
+async function plainFileStat(fs: KindleFS, path: string): Promise<KindleStat | null> {
+  const i = path.lastIndexOf("/");
+  try {
+    const entry = (await fs.readdir(path.slice(0, i))).find((e) => e.name === path.slice(i + 1));
+    if (!entry || entry.isSymbolicLink || !entry.isFile) return null;
+    const st = await fs.stat(path);
+    return st?.isFile ? st : null;
+  } catch {
+    return null;
+  }
+}
+
+async function sha256Hex(b: Uint8Array): Promise<string> {
+  const copy = new Uint8Array(b.byteLength);
+  copy.set(b);
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", copy));
+  return Array.from(d, (x) => x.toString(16).padStart(2, "0")).join("");
+}
+
+const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const linkLabel = (s: string) => s.replace(/[[\]]/g, (c) => (c === "[" ? "(" : ")")).replace(/\s+/g, " ").trim();
+
+// ---- import ------------------------------------------------------------------------------------
+
+type BookCtx = {
+  info: BookInfo;
+  shortTitle: string;
+  hrefs: string[];
+  bytes: ArrayBuffer;
+  docs: Map<number, Document | null>;
+};
+
+export async function runKoreaderImport(deps: ImportDeps, kindleRoot: string): Promise<ImportReport> {
+  const { kindle, io, store, writer, index } = deps;
+  const root = kindleRoot.replace(/\/+$/, "") || "/";
+  const report: ImportReport = { sidecars: 0, matched: 0, created: 0, updated: 0, deletedFlagged: 0, unmatched: [], errors: [], quoteFallback: 0 };
+  const rel = (p: string) => (p.startsWith(root + "/") ? p.slice(root.length + 1) : p);
+
+  const rootStat = await kindle.stat(root).catch(() => null);
+  const hasDocs = rootStat?.isDirectory && ((await kindle.stat(`${root}/documents`).catch(() => null))?.isDirectory ||
+    (await kindle.stat(`${root}/koreader/docsettings`).catch(() => null))?.isDirectory);
+  if (!hasDocs) {
+    report.errors.push(`Kindle not found at ${kindleRoot}`);
+    return report;
+  }
+
+  const found = await findSidecars(kindle, root);
+  report.sidecars = found.length;
+  if (!found.length) return report;
+
+  // vault books by content fingerprint
+  const byFingerprint = new Map<string, BookInfo>();
+  for (const b of await store.books()) {
+    const dir = b.kind === "bible" ? "_system/bibles" : "_system/books";
+    try {
+      const m = JSON.parse(await io.read(`${dir}/${b.bookId}/manifest.json`)) as Partial<Manifest>;
+      if (m.content_fingerprint) byFingerprint.set(m.content_fingerprint, b);
+    } catch { /* a book without a manifest cannot be matched */ }
+  }
+
+  const records: { path: string; size: number; mtimeMs: number; sha?: string }[] = [];
+  const books = new Map<string, BookCtx | null>();
+  const present = new Map<string, Set<string>>();
+  const noFlag = new Set<string>();
+
+  const bookCtx = async (info: BookInfo): Promise<BookCtx | null> => {
+    if (books.has(info.bookId)) return books.get(info.bookId)!;
+    let ctx: BookCtx | null = null;
+    try {
+      const bytes = await io.readBinary(info.epubPath);
+      ctx = { info, shortTitle: shortTitleOf(info), hrefs: spineHrefs(bytes), bytes, docs: new Map() };
+    } catch (e) {
+      report.errors.push(`${info.epubPath}: cannot read the vault copy (${errMsg(e)})`);
+    }
+    books.set(info.bookId, ctx);
+    return ctx;
+  };
+
+  for (const { sidecar, book } of found) {
+    const name = rel(sidecar);
+    let bytes: Uint8Array;
+    try {
+      const st = await kindle.stat(sidecar);
+      if (!st?.isFile) throw new Error("not a file");
+      bytes = await kindle.readFile(sidecar);
+      records.push({ path: sidecar, size: st.size, mtimeMs: st.mtimeMs, sha: await sha256Hex(bytes) });
+    } catch (e) {
+      report.errors.push(`${name}: cannot read (${errMsg(e)})`);
+      continue;
+    }
+
+    // the book next to it -> fingerprint -> vault book
+    const bookStat = book ? await plainFileStat(kindle, book) : null;
+    if (!book || !bookStat?.isFile) {
+      const label = `${book ? rel(book) : name} (book file not found)`;
+      if (!report.unmatched.includes(label)) report.unmatched.push(label);
+      continue;
+    }
+    records.push({ path: book, size: bookStat.size, mtimeMs: bookStat.mtimeMs });
+    let fp = deps.fingerprints[book];
+    if (!fp || fp.size !== bookStat.size || fp.mtimeMs !== bookStat.mtimeMs) {
+      try {
+        const epub = await kindle.readFile(book);
+        fp = { size: bookStat.size, mtimeMs: bookStat.mtimeMs, fingerprint: await contentFingerprint(epub) };
+        deps.fingerprints[book] = fp;
+      } catch (e) {
+        report.errors.push(`${rel(book)}: cannot fingerprint (${errMsg(e)})`);
+        continue;
+      }
+    }
+    const info = byFingerprint.get(fp.fingerprint);
+    if (!info) {
+      if (!report.unmatched.includes(rel(book))) report.unmatched.push(rel(book));
+      continue;
+    }
+    report.matched++;
+    const ids = present.get(info.bookId) ?? new Set<string>();
+    present.set(info.bookId, ids);
+
+    let anns: KoAnnotation[];
+    try {
+      anns = annotationsFrom(parseLuaTable(new TextDecoder("utf-8").decode(bytes)));
+    } catch (e) {
+      report.errors.push(`${name}: ${errMsg(e)}`);
+      noFlag.add(info.bookId);
+      continue;
+    }
+    const ctx = await bookCtx(info);
+    if (!ctx) { noFlag.add(info.bookId); continue; }
+
+    for (const a of anns) {
+      try {
+        await upsert(deps, ctx, a, ids, report);
+      } catch (e) {
+        noFlag.add(info.bookId);
+        report.errors.push(`${name}: highlight ${a.datetime}: ${errMsg(e)}`);
+      }
+    }
+  }
+
+  // highlights imported earlier for a matched book but gone from its sidecars
+  for (const [bookId, ids] of present) {
+    if (noFlag.has(bookId)) continue;
+    for (const { path, h } of index.forBook(bookId)) {
+      if (h.origin !== "koreader" || h.status === "deleted_on_kindle" || ids.has(h.id)) continue;
+      try {
+        await writer.updateHighlight(path, (t) => patchFrontmatter(t, { status: "deleted_on_kindle" }));
+        report.deletedFlagged++;
+      } catch (e) {
+        report.errors.push(`${path}: cannot flag deleted_on_kindle (${errMsg(e)})`);
+      }
+    }
+  }
+
+  // read-only proof: nothing on the Kindle changed while we read it
+  for (const r of records) {
+    let same = false;
+    try {
+      const st = await kindle.stat(r.path);
+      same = !!st && st.size === r.size && st.mtimeMs === r.mtimeMs;
+      if (same && r.sha) same = (await sha256Hex(await kindle.readFile(r.path))) === r.sha;
+    } catch { same = false; }
+    if (!same) report.errors.push(`Kindle file changed during import: ${rel(r.path)}`);
+  }
+  return report;
+}
+
+async function upsert(deps: ImportDeps, ctx: BookCtx, a: KoAnnotation, ids: Set<string>, report: ImportReport): Promise<void> {
+  const { io, writer, index } = deps;
+  const bookId = ctx.info.bookId;
+  const id = await koreaderId(bookId, a.datetime, a.pos0);
+  ids.add(id);
+  const locs = koreaderLocations(a, ctx.hrefs);
+  const color = mapColor(a.color);
+  const kor = { datetime: a.datetime, pos0: a.pos0, pos1: a.pos1 };
+  const kindleNote = a.note ?? "";
+
+  const indexed = index.forBook(bookId).find((x) => x.h.id === id);
+  const defaultPath = notePath({ id }, ctx.shortTitle);
+  const path = indexed?.path ?? defaultPath;
+
+  if (indexed || (await io.exists(defaultPath))) {
+    const want = { color, koreader: kor, kindleNote, anchors: locs.resolved ? { start: locs.start, end: locs.end } : undefined };
+    const old = await io.read(path);
+    const next = updatedNoteText(old, want, indexed?.h);
+    if (!next.applied) report.errors.push(`Kindle note not written: note has no ## Notes section (${path})`);
+    if (next.text === old) return;
+    await writer.updateHighlight(path, (cur) => updatedNoteText(cur, want, indexed?.h).text);
+    report.updated++;
+    return;
+  }
+
+  const c = locs.resolved ? await context(deps, ctx, a, locs.start, locs.end) : null;
+  if (!locs.resolved || (deps.parseXhtml && !c?.matches)) report.quoteFallback++;
+  const bible = ctx.info.kind === "bible";
+  const verses = c?.verses ?? [];
+  const h: Highlight = {
+    id, bookId, bookTitle: ctx.shortTitle, translation: bible ? ctx.info.title : undefined,
+    start: locs.start, end: locs.end, quote: a.text, prefix: c?.prefix ?? "", suffix: c?.suffix ?? "",
+    color, origin: "koreader", created: koCreated(a.datetime), verses, koreader: kor, status: "ok",
+  };
+  const label = bible
+    ? (verses.length ? `${ctx.shortTitle}, ${verses[0]}${verses.length > 1 ? `–${verses[verses.length - 1]}` : ""}` : ctx.shortTitle)
+    : (a.chapter?.trim() ? `${ctx.shortTitle}, ${a.chapter.trim()}` : ctx.shortTitle);
+  const target = locs.resolved
+    ? { loc: { spine: locs.start.spine, href: locs.start.href, path: locs.start.path, text: locs.start.text, offset: locs.start.offset } }
+    : { href: locs.start.href };
+  const link = `[${linkLabel(label)}](${deepLink(bookId, target)})`;
+  const text = replaceKindleSection(renderNote(h, link), kindleNote).text;
+  await writer.createNote(path, text);
+  index.put(path, h);
+  report.created++;
+}
+
+/** Verses, prefix/suffix and whether the XPointer range holds the annotation text (single spine item only). */
+async function context(
+  deps: ImportDeps, ctx: BookCtx, a: KoAnnotation, start: Location, end: Location,
+): Promise<{ verses: string[]; prefix: string; suffix: string; matches: boolean } | null> {
+  if (!deps.parseXhtml || start.spine !== end.spine) return null;
+  let doc = ctx.docs.get(start.spine);
+  if (doc === undefined) {
+    try {
+      const raw = readEntries(ctx.bytes, [start.href])[start.href];
+      doc = raw ? deps.parseXhtml(new TextDecoder("utf-8").decode(raw)) : null;
+      if (doc && doc.getElementsByTagName("parsererror").length) doc = null;
+    } catch { doc = null; }
+    ctx.docs.set(start.spine, doc);
+  }
+  const body = doc ? bodyOf(doc) : null;
+  const range = doc ? rangeOf(doc, start, end) : null;
+  if (!doc || !body || !range || range.collapsed) return null;
+  const bible = ctx.info.kind === "bible";
+  const st = buildSectionText(body, bible ? isBibleNoteAnchor : undefined);
+  const matches = sameQuote(rangeQuote(st, range), a.text);
+  const sel = matches ? selectorForRange(st, range) : null;
+  const START_TO_START = 0;
+  const at = (l: Location) => rangeOf(doc!, l, l);
+  let verses: string[] = [];
+  try {
+    if (bible && ctx.info.translationId) {
+      const map = await deps.store.versemap(ctx.info.translationId);
+      const p = range.cloneRange(); p.collapse(true);
+      const q = range.cloneRange(); q.collapse(false);
+      const cmpTo = (point: Range) => (l: Location) => { const r = at(l); return r ? r.compareBoundaryPoints(START_TO_START, point) : 1; };
+      verses = bibleVerseKeys(map, sectionVerses(map, start.spine), cmpTo(p), cmpTo(q));
+    } else if (!bible) {
+      const [rf, ov] = await Promise.all([
+        deps.store.refs(ctx.info.bookId).catch(() => null),
+        deps.store.overrides(ctx.info.bookId).catch(() => ({ overrides: [] })),
+      ]);
+      if (rf) {
+        const refs = effectiveRefs(rf.refs, ov.overrides).filter((r) => r.start.spine <= start.spine && r.end.spine >= start.spine);
+        const cmp = (x: Location, y: Location): number => {
+          if (x.spine !== y.spine) return x.spine - y.spine;
+          const rx = at(x), ry = at(y);
+          return rx && ry ? rx.compareBoundaryPoints(START_TO_START, ry) : 0;
+        };
+        verses = bookVerseKeys(refs, start, end, cmp);
+      }
+    }
+  } catch { verses = []; }
+  return { verses, prefix: sel?.prefix ?? "", suffix: sel?.suffix ?? "", matches };
+}

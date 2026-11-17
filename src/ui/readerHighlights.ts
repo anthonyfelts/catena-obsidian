@@ -12,7 +12,7 @@
 import { MarkdownView, Menu, Notice, TFile } from "obsidian";
 import type CatenaPlugin from "../main";
 import { deepLink } from "../core/deeplink";
-import { newObsidianId, notePath, patchFrontmatter, renderNote, type Highlight, type HLocation } from "../core/highlight";
+import { newObsidianId, notePath, patchFrontmatter, renderNote, shortTitleOf, type Highlight, type HLocation } from "../core/highlight";
 import { bibleVerseKeys, bookVerseKeys } from "../core/highlightVerses";
 import { hitsAt, type HitEntry, type Rect } from "../core/hittest";
 import { bodyOf, rangeOf } from "../core/location";
@@ -53,11 +53,7 @@ export function highlightLabel(h: Pick<Highlight, "color" | "quote">): string {
   return `${h.color} — “${q.length > 40 ? q.slice(0, 40).trimEnd() + "…" : q}”`;
 }
 
-/** Short title used for the note folder and the `book` wikilink: the book note's name, or the translation label. */
-export function shortTitleOf(info: { kind: string; title: string; notePath: string }): string {
-  if (info.kind === "bible" || !info.notePath) return info.title;
-  return (info.notePath.split("/").pop() ?? info.title).replace(/\.md$/, "");
-}
+export { shortTitleOf };
 
 /** Open a highlight note: reuse a leaf showing it, else a split to the right; optionally put the cursor under `## Notes`. */
 export async function openHighlightNote(plugin: CatenaPlugin, path: string, cursorToNotes: boolean): Promise<void> {

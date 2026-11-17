@@ -49,6 +49,12 @@ export function notePath(h: Pick<Highlight, "id">, bookShortTitle: string): stri
   return `Highlights/${t}/${h.id}.md`;
 }
 
+/** Short title used for the note folder and the `book` wikilink: the book note's name, or the translation label. */
+export function shortTitleOf(info: { kind: string; title: string; notePath: string }): string {
+  if (info.kind === "bible" || !info.notePath) return info.title;
+  return (info.notePath.split("/").pop() ?? info.title).replace(/\.md$/, "");
+}
+
 // ---- frontmatter -----------------------------------------------------------
 
 /** JSON-style double-quoted YAML scalar (also escapes YAML-only line separators). */
@@ -84,6 +90,10 @@ function verseKeyFromLink(link: string): string | null {
   return book ? `${book} ${Number(cm[2])}:${Number(m[2])}` : null;
 }
 
+function renderKoreader(k: NonNullable<Highlight["koreader"]>): string[] {
+  return ["koreader:", `  datetime: ${q(k.datetime)}`, `  pos0: ${q(k.pos0)}`, `  pos1: ${q(k.pos1)}`];
+}
+
 function renderFrontmatter(h: Highlight): string {
   const lines = [
     "---",
@@ -102,9 +112,7 @@ function renderFrontmatter(h: Highlight): string {
   ];
   if (h.verses.length) lines.push("verses:", ...h.verses.map((v) => `  - ${q(verseLink(v))}`));
   else lines.push("verses: []");
-  if (h.koreader) {
-    lines.push("koreader:", `  datetime: ${q(h.koreader.datetime)}`, `  pos0: ${q(h.koreader.pos0)}`, `  pos1: ${q(h.koreader.pos1)}`);
-  }
+  if (h.koreader) lines.push(...renderKoreader(h.koreader));
   lines.push(`status: ${h.status}`, "---");
   return lines.join("\n");
 }
@@ -201,12 +209,14 @@ export function replaceKindleSection(body: string, text: string): { text: string
 
 // ---- frontmatter patches ---------------------------------------------------
 
-export type FrontmatterPatch = { start?: HLocation; end?: HLocation; status?: Highlight["status"]; color?: string };
+export type FrontmatterPatch = {
+  start?: HLocation; end?: HLocation; status?: Highlight["status"]; color?: string; koreader?: Highlight["koreader"];
+};
 
 /**
- * Replace (or add) the top-level `start`, `end`, `status`, `color` keys of a note's frontmatter;
+ * Replace (or add) the top-level `start`, `end`, `status`, `color`, `koreader` keys of a note's frontmatter;
  * every other byte is kept. A key's block is its line plus the indented lines below it. Used
- * with `SafeWriter.updateHighlight` for re-anchoring, status and colour changes.
+ * with `SafeWriter.updateHighlight` for re-anchoring, status and colour changes and KOReader re-imports.
  */
 export function patchFrontmatter(text: string, patch: FrontmatterPatch): string {
   const m = /^---(\r?\n)([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
@@ -218,6 +228,7 @@ export function patchFrontmatter(text: string, patch: FrontmatterPatch): string 
   if (patch.end) blocks.end = renderLoc("end", patch.end);
   if (patch.status) blocks.status = [`status: ${patch.status}`];
   if (patch.color !== undefined) blocks.color = [`color: ${q(patch.color)}`];
+  if (patch.koreader) blocks.koreader = renderKoreader(patch.koreader);
   const out: string[] = [];
   const done = new Set<string>();
   for (let i = 0; i < lines.length; i++) {

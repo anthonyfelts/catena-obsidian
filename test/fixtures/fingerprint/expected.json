@@ -1,0 +1,12 @@
+{
+  "content_fingerprint": "6e473c281d9196107de1e9affff67c0d3930829ece8722a2726e9fc46be87861",
+  "spine": [
+    "OEBPS/Text/café.xhtml",
+    "OEBPS/Text/chapter one.xhtml",
+    "OEBPS/pkg/local.xhtml",
+    "OEBPS/Text/a&b.xhtml"
+  ],
+  "skipped_idrefs": [
+    "missing-item"
+  ]
+}
