@@ -139,3 +139,21 @@
   color: var(--text-muted);
   font-size: var(--font-ui-small);
 }
+
+/* ---- study-page sections ---- */
+.catena-sp-toolbar { display: flex; gap: var(--size-4-2); justify-content: flex-end; margin-bottom: var(--size-4-2); }
+.catena-sp-row { margin: calc(var(--size-4-1) * -1) 0 var(--size-4-3); font-size: var(--font-smaller); color: var(--text-muted); }
+.catena-sp-chip { background: none; border: none; box-shadow: none; padding: 0 var(--size-4-1); height: auto; font-size: inherit; color: var(--text-muted); cursor: pointer; }
+.catena-sp-chip:hover, .catena-sp-chip.is-open { color: var(--text-accent); }
+.catena-sp-chip.is-empty { opacity: 0.5; cursor: default; }
+.catena-sp-panel { margin: var(--size-4-1) 0 var(--size-4-2); padding-left: var(--size-4-3); border-left: 2px solid var(--background-modifier-border); }
+.catena-sp-item { margin: var(--size-4-1) 0; }
+.catena-sp-group-title { font-weight: var(--font-semibold); color: var(--text-normal); }
+.catena-sp-cite.is-guessed .catena-sp-cite-label { font-style: italic; text-decoration: underline dotted; }
+.catena-sp-guess { color: var(--text-faint); }
+.catena-sp-snippet, .catena-sp-meta { color: var(--text-muted); }
+.catena-sp-verse { color: var(--text-normal); }
+.catena-sp-xref { margin-right: var(--size-4-2); }
+.catena-sp-compare-label { font-weight: var(--font-semibold); }
+.catena-sp-absent { font-style: italic; color: var(--text-faint); }
+.catena-sp-more { font-size: inherit; height: auto; padding: 0 var(--size-4-2); }

@@ -48,6 +48,8 @@ export function parseFrontmatter(text: string): Record<string, string> {
 
 export class Store {
   private cache = new Map<string, Promise<unknown>>();
+  /** Bumped on every invalidation; derived caches key on it. */
+  version = 0;
 
   constructor(private io: VaultIO) {}
 
@@ -67,11 +69,13 @@ export class Store {
 
   /** Drop cached data for a changed path under `_system/` (or everything when omitted). */
   invalidate(path?: string): void {
+    this.version++;
     if (path === undefined) { this.cache.clear(); return; }
     this.cache.delete(path);
     this.cache.delete("books()");
     if (/\/(studynotes|xrefs)\.json$/.test(path)) {
       this.cache.delete("studyNotes()");
+      this.cache.delete("studyNoteSets()");
       this.cache.delete("xrefs()");
     }
   }
@@ -165,6 +169,21 @@ export class Store {
 
   studyNotes(): Promise<Record<string, StudyNote[]>> {
     return this.mergeAcrossBibles<StudyNotesFile, StudyNote>("studyNotes()", "studynotes.json", (f) => f.notes);
+  }
+
+  /** Each Bible's study notes with its `source` label (e.g. "NKJV Study Bible"). */
+  studyNoteSets(): Promise<{ bibleId: string; source: string; notes: Record<string, StudyNote[]> }[]> {
+    return this.cached("studyNoteSets()", async () => {
+      const out: { bibleId: string; source: string; notes: Record<string, StudyNote[]> }[] = [];
+      for (const entry of await this.io.list("_system/bibles")) {
+        const bibleId = baseName(entry);
+        const p = `_system/bibles/${bibleId}/studynotes.json`;
+        if (!(await this.io.exists(p))) continue;
+        const f = await this.json<StudyNotesFile>(p);
+        out.push({ bibleId, source: f.source, notes: f.notes });
+      }
+      return out;
+    });
   }
 
   xrefs(): Promise<XrefsFile["xrefs"]> {

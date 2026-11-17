@@ -6,6 +6,7 @@ import { parseDeepLink } from "./core/deeplink";
 import { openReader, ReaderView, VIEW_TYPE_READER } from "./ui/ReaderView";
 import { openGoToVerse, verseMenuActions } from "./ui/bibleNav";
 import { HighlightIndex } from "./core/highlightIndex";
+import { registerStudyPage } from "./ui/studyPage";
 import { OpenBookModal, OrphanedHighlightsModal } from "./ui/modals";
 
 type PluginData = Partial<CatenaSettings> & { positions?: Record<string, string> };
@@ -33,6 +34,7 @@ export default class CatenaPlugin extends Plugin {
     this.addSettingTab(new CatenaSettingTab(this.app, this));
 
     this.registerView(VIEW_TYPE_READER, (leaf) => new ReaderView(leaf, this));
+    registerStudyPage(this);
     this.registerHoverLinkSource("catena", { display: "Catena reader", defaultMod: false });
 
     verseMenuActions.highlight = (ctx) =>
