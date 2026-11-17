@@ -2,12 +2,13 @@
 import { App, Menu, Modal, Notice } from "obsidian";
 import type CatenaPlugin from "../main";
 import { noteName, parseTyped } from "../core/canon";
+import { hitTest, type HitEntry, type Rect } from "../core/hittest";
 import { effectiveRefs, isGuessed, matchOverrides, targetLabel } from "../core/refsindex";
 import type { Override, Ref, Target } from "../core/types";
 import { verseKey } from "../core/verses";
 import { openVerse } from "./bibleNav";
 import type { ReaderView } from "./ReaderView";
-import { decorateRefs, unwrapRefs } from "./wrapRefs";
+import { annotateSection, clearAnnotations, drawerFor, stateOf, type CatenaAnnotation, type RefItem } from "./refAnnotations";
 
 const HOVER_DELAY_MS = 250;
 
@@ -77,51 +78,104 @@ async function verseText(plugin: CatenaPlugin, t: Target): Promise<{ text: strin
   return parts.length ? { text: parts.join(" ") + more, label } : null;
 }
 
-function framePos(el: Element, x: number, y: number): { x: number; y: number } {
-  const fr = (el.ownerDocument.defaultView?.frameElement as HTMLElement | null)?.getBoundingClientRect();
+function framePos(doc: Document, x: number, y: number): { x: number; y: number } {
+  const fr = (doc.defaultView?.frameElement as HTMLElement | null)?.getBoundingClientRect();
   return { x: (fr?.left ?? 0) + x, y: (fr?.top ?? 0) + y };
 }
 
-/** Attach reference links to every section of a (non-Bible) reader; returns a disposer. */
+const HOVER_THROTTLE_MS = 50;
+
+type SectionState = { index: number; entries: Map<string, { id: string; range: Range; rects: Rect[] }>; dirty: boolean };
+
+/** Attach reference links to every section of a (non-Bible) reader as overlay annotations; returns a disposer. */
 export function attachReaderRefs(plugin: CatenaPlugin, reader: ReaderView): () => void {
   const bookId = reader.bookId;
+  const view = reader.view;
   const overridesPath = `_system/books/${bookId}/overrides.json`;
   const wired = new WeakSet<Document>();
   const tokens = new WeakMap<Document, number>();
+  const sections = new WeakMap<Document, SectionState>();
+  /** cfi -> ref id, across sections */
+  const cfiToId = new Map<string, string>();
+  const cfisBySection = new Map<number, Set<string>>();
   let disposed = false;
   let popover: HTMLElement | null = null;
   let hoverTimer: number | undefined;
+  let lastMove = 0;
+  let hoverId: string | null = null;
 
-  type Data = { all: Ref[]; overrides: Override[]; eff: Ref[]; byId: Map<string, Ref>; matched: Map<string, Override> };
-  const load = async (): Promise<Data | null> => {
+  type Data = { all: Ref[]; overrides: Override[]; items: RefItem[]; byId: Map<string, RefItem>; matched: Map<string, Override> };
+  const load = async (): Promise<Data> => {
     const [rf, ov] = await Promise.all([plugin.store.refs(bookId), plugin.store.overrides(bookId)]);
     const all = rf.refs;
-    const eff = effectiveRefs(all, ov.overrides);
-    return { all, overrides: ov.overrides, eff, byId: new Map(eff.map((r) => [r.id, r])), matched: matchOverrides(all, ov.overrides) };
+    const effById = new Map(effectiveRefs(all, ov.overrides).map((r) => [r.id, r]));
+    const items: RefItem[] = all.map((r) => {
+      const e = effById.get(r.id);
+      return e ? { ref: e, state: stateOf(e, false) } : { ref: r, state: "removed" };
+    });
+    return { all, overrides: ov.overrides, items, byId: new Map(items.map((i) => [i.ref.id, i])), matched: matchOverrides(all, ov.overrides) };
   };
 
   const closePopover = () => {
     window.clearTimeout(hoverTimer);
     popover?.remove();
     popover = null;
+    hoverId = null;
   };
+
+  // draw each annotation foliate asks us to draw
+  const onDraw = (e: Event) => {
+    const { draw, annotation, doc, range } = (e as CustomEvent).detail as {
+      draw: (fn: ReturnType<typeof drawerFor>, opts?: unknown) => void; annotation: CatenaAnnotation; doc: Document; range: Range;
+    };
+    const c = annotation?.catena;
+    if (!c?.refId) return;
+    draw(drawerFor(c.state));
+    const st = sections.get(doc);
+    if (st) { st.entries.set(annotation.value, { id: c.refId, range, rects: [] }); st.dirty = true; }
+  };
+  view.addEventListener("draw-annotation", onDraw);
+
+  const rectsOf = (st: SectionState): HitEntry[] => {
+    if (st.dirty) {
+      for (const en of st.entries.values()) {
+        en.rects = Array.from(en.range.getClientRects()).map((r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom }));
+      }
+      st.dirty = false;
+    }
+    return Array.from(st.entries.values(), (en) => ({ id: en.id, rects: en.rects }));
+  };
+  const markDirty = () => {
+    for (const { doc } of view.renderer?.getContents?.() ?? []) { const st = sections.get(doc); if (st) st.dirty = true; }
+  };
+  const onRelocate = () => markDirty();
+  view.addEventListener("relocate", onRelocate);
 
   const decorate = async (index: number, doc: Document): Promise<void> => {
     const token = (tokens.get(doc) ?? 0) + 1;
     tokens.set(doc, token);
-    wire(index, doc);
+    wire(doc);
     const data = await load().catch((e) => {
       console.warn("Catena refs: not available for", bookId, e);
       return null;
     });
     if (!data || disposed || tokens.get(doc) !== token) return;
-    unwrapRefs(doc);
-    const specs = data.eff.filter((r) => r.start.spine === index).map((r) => ({ id: r.id, start: r.start, end: r.end, guessed: isGuessed(r) }));
-    decorateRefs(doc, specs);
+    const st: SectionState = { index, entries: new Map(), dirty: true };
+    sections.set(doc, st);
+    const map = await annotateSection(view, doc, index, data.items, (i, r) => reader.cfiFor(i, r));
+    if (disposed || tokens.get(doc) !== token) return;
+    const old = cfisBySection.get(index);
+    if (old) {
+      const gone = [...old].filter((c) => !map.has(c));
+      clearAnnotations(view, gone);
+      for (const c of gone) cfiToId.delete(c);
+    }
+    cfisBySection.set(index, new Set(map.keys()));
+    for (const [c, id] of map) cfiToId.set(c, id);
   };
 
   const redecorateAll = async (): Promise<void> => {
-    for (const { index, doc } of reader.view?.renderer?.getContents?.() ?? []) await decorate(index, doc);
+    for (const { index, doc } of view.renderer?.getContents?.() ?? []) await decorate(index, doc);
   };
 
   const saveOverrides = async (next: Override[]): Promise<void> => {
@@ -130,107 +184,121 @@ export function attachReaderRefs(plugin: CatenaPlugin, reader: ReaderView): () =
     await redecorateAll();
   };
 
-  const correct = async (ref: Ref, make: (cur: Override | undefined) => Override | null): Promise<void> => {
+  const correct = async (ref: Ref, make: () => Override | null): Promise<void> => {
     const data = await load();
-    if (!data) return;
     const orig = data.all.find((r) => r.id === ref.id) ?? ref;
     const cur = data.matched.get(ref.id);
-    const made = make(cur);
+    const made = make();
     const next = data.overrides.filter((o) => o !== cur);
     if (made) next.push({ ...made, ref_id: orig.id, label: orig.label });
     await saveOverrides(next);
   };
 
-  const showPopover = async (span: HTMLElement, ref: Ref): Promise<void> => {
+  const showPopover = async (rect: Rect, doc: Document, item: RefItem): Promise<void> => {
+    const { ref, state } = item;
     const v = await verseText(plugin, ref.target).catch(() => null);
-    if (disposed || !span.isConnected) return;
-    closePopover();
+    if (disposed || hoverId !== ref.id) return;
+    popover?.remove();
     const pop = reader.contentEl.createDiv({ cls: "popover hover-popover catena-ref-popover" });
-    const head = `${ref.label} → ${targetLabel(ref.target)}${isGuessed(ref) ? " (guessed)" : ""}`;
+    const head = state === "removed"
+      ? `${ref.label} (marked: not a Bible reference)`
+      : `${ref.label} → ${targetLabel(ref.target)}${isGuessed(ref) ? " (guessed)" : ""}`;
     pop.createDiv({ cls: "catena-ref-popover-head", text: head });
-    pop.createDiv({ cls: "catena-ref-popover-text", text: v ? v.text : "Verse text not available." });
-    if (v) pop.createDiv({ cls: "catena-ref-popover-tr", text: v.label });
+    if (state !== "removed") {
+      pop.createDiv({ cls: "catena-ref-popover-text", text: v ? v.text : "Verse text not available." });
+      if (v) pop.createDiv({ cls: "catena-ref-popover-tr", text: v.label });
+    }
     popover = pop;
-    const lr = span.getBoundingClientRect();
-    const fr = (span.ownerDocument.defaultView?.frameElement as HTMLElement | null)?.getBoundingClientRect();
+    const fr = (doc.defaultView?.frameElement as HTMLElement | null)?.getBoundingClientRect();
     const cr = reader.contentEl.getBoundingClientRect();
     const width = Math.min(380, cr.width - 16);
-    const x = (fr?.left ?? 0) + lr.left - cr.left;
-    const y = (fr?.top ?? 0) + lr.bottom - cr.top + 4;
+    const x = (fr?.left ?? 0) + rect.left - cr.left;
+    const y = (fr?.top ?? 0) + rect.bottom - cr.top + 4;
     pop.style.width = `${width}px`;
     pop.style.left = `${Math.max(8, Math.min(x, cr.width - width - 8))}px`;
     pop.style.top = `${Math.max(8, Math.min(y, cr.height - 100))}px`;
   };
 
-  const refOf = async (span: HTMLElement | null): Promise<Ref | null> => {
-    const id = span?.getAttribute("data-ref");
-    if (!id) return null;
+  const itemAt = async (doc: Document, x: number, y: number): Promise<{ item: RefItem; rect: Rect; data: Data } | null> => {
+    const st = sections.get(doc);
+    if (!st) return null;
+    const hit = hitTest(rectsOf(st), x, y);
+    if (!hit) return null;
     const data = await load().catch(() => null);
-    return data?.byId.get(id) ?? null;
+    const item = data?.byId.get(hit.id);
+    return data && item ? { item, rect: hit.rect, data } : null;
   };
 
-  const menuFor = async (span: HTMLElement, ref: Ref, e: MouseEvent): Promise<void> => {
-    const data = await load().catch(() => null);
-    const hasOverride = !!data?.matched.get(ref.id);
+  const menuFor = (doc: Document, item: RefItem, data: Data, e: MouseEvent): void => {
+    const { ref, state } = item;
     const menu = new Menu();
     menu.addItem((i) => i.setTitle("Change verse…").setIcon("pencil").onClick(() => {
       new ChangeVerseModal(plugin.app, targetLabel(ref.target), (t) =>
         correct(ref, () => ({ ref_id: ref.id, label: ref.label, action: "retarget", target: t }))).open();
     }));
-    menu.addItem((i) => i.setTitle("Not a Bible reference").setIcon("x").onClick(() => {
-      void correct(ref, () => ({ ref_id: ref.id, label: ref.label, action: "remove", target: null })).catch(console.error);
-    }));
-    if (hasOverride) {
+    if (state !== "removed") {
+      menu.addItem((i) => i.setTitle("Not a Bible reference").setIcon("x").onClick(() => {
+        void correct(ref, () => ({ ref_id: ref.id, label: ref.label, action: "remove", target: null })).catch(console.error);
+      }));
+    }
+    if (data.matched.get(ref.id)) {
       menu.addItem((i) => i.setTitle("Undo correction").setIcon("undo").onClick(() => {
         void correct(ref, () => null).catch(console.error);
       }));
     }
-    menu.showAtPosition(framePos(span, e.clientX, e.clientY));
+    menu.showAtPosition(framePos(doc, e.clientX, e.clientY));
   };
 
-  function wire(_index: number, doc: Document): void {
+  function wire(doc: Document): void {
     if (wired.has(doc)) return;
     wired.add(doc);
-    const spanOf = (e: Event) => (e.target as Element | null)?.closest?.("span.catena-ref") as HTMLElement | null;
-    doc.addEventListener("click", (e) => {
-      const span = spanOf(e);
-      if (!span || e.button !== 0) return;
-      const sel = doc.getSelection();
-      if (sel && !sel.isCollapsed) return;
-      e.preventDefault();
-      e.stopPropagation();
-      closePopover();
-      void refOf(span).then((r) => r && openRefTarget(plugin, r)).catch(console.error);
-    }, true);
+    doc.addEventListener("pointermove", (e) => {
+      const now = Date.now();
+      if (now - lastMove < HOVER_THROTTLE_MS) return;
+      lastMove = now;
+      void itemAt(doc, e.clientX, e.clientY).then((h) => {
+        if (!h) { if (hoverId) closePopover(); return; }
+        if (hoverId === h.item.ref.id) return;
+        closePopover();
+        hoverId = h.item.ref.id;
+        hoverTimer = window.setTimeout(() => void showPopover(h.rect, doc, h.item).catch(console.error), HOVER_DELAY_MS);
+      });
+    });
     doc.addEventListener("contextmenu", (e) => {
-      const span = spanOf(e);
-      if (!span) return;
+      const st = sections.get(doc);
+      if (!st || !hitTest(rectsOf(st), e.clientX, e.clientY)) return;
       e.preventDefault();
       closePopover();
-      void refOf(span).then((r) => r && menuFor(span, r, e)).catch(console.error);
+      void itemAt(doc, e.clientX, e.clientY).then((h) => h && menuFor(doc, h.item, h.data, e)).catch(console.error);
     }, true);
-    doc.addEventListener("mouseover", (e) => {
-      const span = spanOf(e);
-      if (!span) return;
-      window.clearTimeout(hoverTimer);
-      hoverTimer = window.setTimeout(() => {
-        void refOf(span).then((r) => r && showPopover(span, r)).catch(console.error);
-      }, HOVER_DELAY_MS);
-    });
-    doc.addEventListener("mouseout", (e) => {
-      const span = spanOf(e);
-      if (!span) return;
-      const to = (e as MouseEvent).relatedTarget as Element | null;
-      if (to?.closest?.("span.catena-ref")?.getAttribute("data-ref") === span.getAttribute("data-ref")) return;
-      closePopover();
-    });
     doc.addEventListener("pointerdown", closePopover);
+    doc.defaultView?.addEventListener("resize", () => { const st = sections.get(doc); if (st) st.dirty = true; });
   }
+
+  // foliate fires show-annotation for a click on any annotation; open ours
+  const onShow = (e: Event) => {
+    const { value, index } = (e as CustomEvent).detail as { value: string; index: number };
+    const id = cfiToId.get(value);
+    if (!id) return;
+    const doc = view.renderer?.getContents?.().find((c) => c.index === index)?.doc;
+    const sel = doc?.getSelection();
+    if (sel && !sel.isCollapsed) return;
+    closePopover();
+    void load().then((d) => {
+      const item = d.byId.get(id);
+      if (item && item.state !== "removed") return openRefTarget(plugin, item.ref);
+    }).catch(console.error);
+  };
+  view.addEventListener("show-annotation", onShow);
 
   const off = reader.onSectionLoad((index, doc) => void decorate(index, doc).catch(console.error));
   return () => {
     disposed = true;
     off();
+    view.removeEventListener("draw-annotation", onDraw);
+    view.removeEventListener("relocate", onRelocate);
+    view.removeEventListener("show-annotation", onShow);
+    for (const cfis of cfisBySection.values()) clearAnnotations(view, cfis);
     closePopover();
   };
 }

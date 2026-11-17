@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import { hitTest } from "../src/core/hittest";
+
+const r = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom });
+describe("hitTest", () => {
+  const entries = [
+    { id: "multi", rects: [r(100, 10, 300, 30), r(0, 30, 80, 50)] }, // wraps onto 2 lines
+    { id: "single", rects: [r(120, 10, 160, 30)] },
+  ];
+  it("hits each rect of a multi-line ref", () => {
+    expect(hitTest(entries, 250, 20)?.id).toBe("multi");
+    expect(hitTest(entries, 40, 40)?.id).toBe("multi");
+    expect(hitTest(entries, 40, 40)?.rect).toEqual(r(0, 30, 80, 50));
+  });
+  it("misses between the lines' gap and outside", () => {
+    expect(hitTest(entries, 150, 40)).toBeNull();
+    expect(hitTest(entries, 90, 20)).toBeNull();
+    expect(hitTest(entries, 1000, 1000)).toBeNull();
+  });
+  it("prefers the last-added overlapping entry", () => {
+    expect(hitTest(entries, 130, 20)?.id).toBe("single");
+  });
+  it("uses half-open edges (left/top inclusive, right/bottom exclusive)", () => {
+    expect(hitTest(entries, 100, 10)?.id).toBe("multi");
+    expect(hitTest(entries, 300, 20)).toBeNull();
+    expect(hitTest(entries, 250, 30)).toBeNull();
+  });
+  it("handles empty input", () => {
+    expect(hitTest([], 1, 1)).toBeNull();
+    expect(hitTest([{ id: "a", rects: [] }], 1, 1)).toBeNull();
+  });
+});

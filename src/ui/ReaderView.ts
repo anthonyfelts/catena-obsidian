@@ -415,9 +415,6 @@ body { background: ${bg} !important; color: ${fg} !important; font-size: ${size}
 ${dark ? `body * { color: inherit !important; }` : ""}
 a:any-link, a:any-link * { color: ${accent} !important; }
 ::selection { background: ${sel}; }
-span.catena-ref { cursor: pointer; border-bottom: 1px solid ${accent}; }
-span.catena-ref-guessed { border-bottom: 1px dotted ${accent}; }
-span.catena-ref:hover { background: ${sel}; }
 img, svg, video { max-width: 100%; height: auto; }
 ${dark ? `img { background-color: #fff !important; }` : ""}
 `;

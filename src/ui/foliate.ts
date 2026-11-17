@@ -60,6 +60,7 @@ export interface FoliateView extends HTMLElement {
   goTo(target: string | number): Promise<unknown>;
   goToTextStart(): Promise<unknown>;
   getCFI(index: number, range?: Range): string;
+  addAnnotation(annotation: { value: string }, remove?: boolean): Promise<unknown>;
   search(opts: { query: string; index?: number; matchCase?: boolean; matchWholeWords?: boolean }): AsyncGenerator<SearchEvent>;
   clearSearch(): void;
   prev(distance?: number): Promise<void>;
