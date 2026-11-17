@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hitTest } from "../src/core/hittest";
+import { hitTest, layerAt } from "../src/core/hittest";
 
 const r = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom });
 describe("hitTest", () => {
@@ -28,5 +28,22 @@ describe("hitTest", () => {
   it("handles empty input", () => {
     expect(hitTest([], 1, 1)).toBeNull();
     expect(hitTest([{ id: "a", rects: [] }], 1, 1)).toBeNull();
+  });
+});
+
+describe("layerAt (highlights win over reference links)", () => {
+  const hl = [{ id: "h1", rects: [r(0, 0, 100, 20)] }];
+  const refs = [{ id: "ref1", rects: [r(50, 0, 80, 20)] }, { id: "ref2", rects: [r(200, 0, 260, 20)] }];
+  const layers = [{ name: "highlight" as const, entries: hl }, { name: "ref" as const, entries: refs }];
+  it("a highlight overlapping a ref wins even though the ref was added later", () => {
+    expect(layerAt(layers, 60, 10)).toEqual({ name: "highlight", hit: { id: "h1", rect: r(0, 0, 100, 20) } });
+  });
+  it("a ref outside any highlight is hit", () => {
+    expect(layerAt(layers, 210, 10)?.name).toBe("ref");
+    expect(layerAt(layers, 210, 10)?.hit.id).toBe("ref2");
+  });
+  it("nothing under the point", () => {
+    expect(layerAt(layers, 150, 10)).toBeNull();
+    expect(layerAt([], 1, 1)).toBeNull();
   });
 });

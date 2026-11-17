@@ -7,6 +7,8 @@ export interface CatenaSettings {
   verseLinkTarget: "study-page" | "reader";
   kindleRoot: string;
   colors: Record<HighlightColor, string>;
+  /** Colour used by "Highlight" (command / verse menu); set by the last colour picked. */
+  lastHighlightColor: HighlightColor;
   readerFontSize: number;
   readerFlow: "scrolled" | "paginated";
 }
@@ -23,14 +25,17 @@ export const DEFAULT_SETTINGS: CatenaSettings = {
   },
   readerFontSize: 100,
   readerFlow: "scrolled",
+  lastHighlightColor: "yellow",
 };
 
 export function mergeSettings(saved: Partial<CatenaSettings> | null | undefined): CatenaSettings {
-  return {
+  const out: CatenaSettings = {
     ...DEFAULT_SETTINGS,
     ...(saved ?? {}),
     colors: { ...DEFAULT_SETTINGS.colors, ...(saved?.colors ?? {}) },
   };
+  if (!Object.prototype.hasOwnProperty.call(DEFAULT_SETTINGS.colors, out.lastHighlightColor)) out.lastHighlightColor = "yellow";
+  return out;
 }
 
 export class CatenaSettingTab extends PluginSettingTab {

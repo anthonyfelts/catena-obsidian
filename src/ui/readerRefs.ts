@@ -87,8 +87,16 @@ const HOVER_THROTTLE_MS = 50;
 
 type SectionState = { index: number; entries: Map<string, { id: string; range: Range; rects: Rect[] }>; dirty: boolean };
 
-/** Attach reference links to every section of a (non-Bible) reader as overlay annotations; returns a disposer. */
-export function attachReaderRefs(plugin: CatenaPlugin, reader: ReaderView): () => void {
+export type RefLayer = { dispose: () => void; entries: (doc: Document) => HitEntry[] };
+export type RefLayerOptions = {
+  /** True when another layer (highlights) owns the point: refs then ignore hover/right-click there. */
+  yieldAt?: (doc: Document, x: number, y: number) => boolean;
+  /** Called after this layer (re)added annotations in a section, so highlights can be re-added on top. */
+  afterDecorate?: (index: number) => void;
+};
+
+/** Attach reference links to every section of a (non-Bible) reader as overlay annotations. */
+export function attachReaderRefs(plugin: CatenaPlugin, reader: ReaderView, opts: RefLayerOptions = {}): RefLayer {
   const bookId = reader.bookId;
   const view = reader.view;
   const overridesPath = `_system/books/${bookId}/overrides.json`;
@@ -183,6 +191,7 @@ export function attachReaderRefs(plugin: CatenaPlugin, reader: ReaderView): () =
     }
     cfisBySection.set(index, new Set(map.keys()));
     for (const [c, id] of map) cfiToId.set(c, id);
+    opts.afterDecorate?.(index);
   };
 
   const redecorateAll = async (): Promise<void> => {
@@ -200,6 +209,7 @@ export function attachReaderRefs(plugin: CatenaPlugin, reader: ReaderView): () =
       const set = cfisBySection.get(index) ?? new Set<string>();
       for (const [c, id] of map) { set.add(c); cfiToId.set(c, id); }
       cfisBySection.set(index, set);
+      opts.afterDecorate?.(index);
     }
   };
 
@@ -252,7 +262,7 @@ export function attachReaderRefs(plugin: CatenaPlugin, reader: ReaderView): () =
 
   const itemAt = async (doc: Document, x: number, y: number): Promise<{ item: RefItem; rect: Rect; data: Data } | null> => {
     const st = sections.get(doc);
-    if (!st) return null;
+    if (!st || opts.yieldAt?.(doc, x, y)) return null;
     const hit = hitTest(rectsOf(st), x, y);
     if (!hit) return null;
     const data = await load().catch(() => null);
@@ -297,7 +307,7 @@ export function attachReaderRefs(plugin: CatenaPlugin, reader: ReaderView): () =
     });
     doc.addEventListener("contextmenu", (e) => {
       const st = sections.get(doc);
-      if (!st || !hitTest(rectsOf(st), e.clientX, e.clientY)) return;
+      if (!st || opts.yieldAt?.(doc, e.clientX, e.clientY) || !hitTest(rectsOf(st), e.clientX, e.clientY)) return;
       e.preventDefault();
       closePopover();
       void itemAt(doc, e.clientX, e.clientY).then((h) => h && menuFor(doc, h.item, h.data, e)).catch(console.error);
@@ -341,7 +351,12 @@ export function attachReaderRefs(plugin: CatenaPlugin, reader: ReaderView): () =
     void redecorateAll().catch(console.error);
   }));
 
-  return () => {
+  const entries = (doc: Document): HitEntry[] => {
+    const st = sections.get(doc);
+    return st ? rectsOf(st) : [];
+  };
+
+  const dispose = () => {
     // No annotation cleanup: the overlayer is destroyed with the view (and addAnnotation rejects after close).
     disposed = true;
     off();
@@ -351,4 +366,5 @@ export function attachReaderRefs(plugin: CatenaPlugin, reader: ReaderView): () =
     view.removeEventListener("create-overlay", onOverlay);
     closePopover();
   };
+  return { dispose, entries };
 }

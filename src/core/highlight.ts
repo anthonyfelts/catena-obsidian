@@ -198,3 +198,37 @@ export function replaceKindleSection(body: string, text: string): { text: string
   if (rest !== "" && !rest.endsWith("\n")) return { text: body, applied: false };
   return { text: head + rest + section, applied: true };
 }
+
+// ---- frontmatter patches ---------------------------------------------------
+
+export type FrontmatterPatch = { start?: HLocation; end?: HLocation; status?: Highlight["status"]; color?: string };
+
+/**
+ * Replace (or add) the top-level `start`, `end`, `status`, `color` keys of a note's frontmatter;
+ * every other byte is kept. A key's block is its line plus the indented lines below it. Used
+ * with `SafeWriter.updateHighlight` for re-anchoring, status and colour changes.
+ */
+export function patchFrontmatter(text: string, patch: FrontmatterPatch): string {
+  const m = /^---(\r?\n)([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
+  if (!m) return text;
+  const eol = m[1];
+  const lines = m[2] === "" ? [] : m[2].split(/\r?\n/);
+  const blocks: Record<string, string[]> = {};
+  if (patch.start) blocks.start = renderLoc("start", patch.start);
+  if (patch.end) blocks.end = renderLoc("end", patch.end);
+  if (patch.status) blocks.status = [`status: ${patch.status}`];
+  if (patch.color !== undefined) blocks.color = [`color: ${q(patch.color)}`];
+  const out: string[] = [];
+  const done = new Set<string>();
+  for (let i = 0; i < lines.length; i++) {
+    const key = /^([A-Za-z0-9_-]+):/.exec(lines[i])?.[1];
+    if (!key || !(key in blocks)) { out.push(lines[i]); continue; }
+    while (i + 1 < lines.length && /^([ \t]|-( |$))/.test(lines[i + 1])) i++;
+    if (!done.has(key)) out.push(...blocks[key]);
+    done.add(key);
+  }
+  for (const [k, b] of Object.entries(blocks)) if (!done.has(k)) out.push(...b);
+  const head = `---${eol}${out.join(eol)}${eol}---`;
+  const closeLen = m[0].length - (m[0].endsWith("\n") ? (m[0].endsWith("\r\n") ? 2 : 1) : 0);
+  return head + text.slice(closeLen);
+}

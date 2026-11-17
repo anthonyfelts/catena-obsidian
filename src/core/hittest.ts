@@ -12,3 +12,17 @@ export function hitTest(entries: HitEntry[], x: number, y: number): Hit | null {
   }
   return null;
 }
+
+export type HitLayer<N extends string> = { name: N; entries: HitEntry[] };
+
+/**
+ * Hit across layers in priority order: the first layer with an entry under the point wins,
+ * regardless of which layer foliate drew last (highlights are listed before reference links).
+ */
+export function layerAt<N extends string>(layers: HitLayer<N>[], x: number, y: number): { name: N; hit: Hit } | null {
+  for (const l of layers) {
+    const hit = hitTest(l.entries, x, y);
+    if (hit) return { name: l.name, hit };
+  }
+  return null;
+}

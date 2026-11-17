@@ -1,11 +1,12 @@
-import { Notice, Plugin, TAbstractFile } from "obsidian";
+import { Notice, Plugin, TAbstractFile, TFile } from "obsidian";
 import { CatenaSettingTab, CatenaSettings, mergeSettings } from "./settings";
 import { SafeWriter, Store, type VaultIO } from "./core/store";
 import { obsidianIO } from "./obsidianIO";
 import { parseDeepLink } from "./core/deeplink";
 import { openReader, ReaderView, VIEW_TYPE_READER } from "./ui/ReaderView";
-import { openGoToVerse } from "./ui/bibleNav";
-import { OpenBookModal } from "./ui/modals";
+import { openGoToVerse, verseMenuActions } from "./ui/bibleNav";
+import { HighlightIndex } from "./core/highlightIndex";
+import { OpenBookModal, OrphanedHighlightsModal } from "./ui/modals";
 
 type PluginData = Partial<CatenaSettings> & { positions?: Record<string, string> };
 
@@ -16,6 +17,13 @@ export default class CatenaPlugin extends Plugin {
   io!: VaultIO;
   store!: Store;
   writer!: SafeWriter;
+  /** Highlight notes by book and verse, from metadataCache frontmatter. */
+  highlights = new HighlightIndex();
+
+  onunload(): void {
+    delete verseMenuActions.highlight;
+    delete verseMenuActions.highlightNote;
+  }
 
   async onload(): Promise<void> {
     await this.loadSettings();
@@ -25,6 +33,31 @@ export default class CatenaPlugin extends Plugin {
     this.addSettingTab(new CatenaSettingTab(this.app, this));
 
     this.registerView(VIEW_TYPE_READER, (leaf) => new ReaderView(leaf, this));
+    this.registerHoverLinkSource("catena", { display: "Catena reader", defaultMod: false });
+
+    verseMenuActions.highlight = (ctx) =>
+      ctx.reader.highlights?.highlightVerse(ctx.key, ctx.index, ctx.doc, false);
+    verseMenuActions.highlightNote = (ctx) =>
+      ctx.reader.highlights?.highlightVerse(ctx.key, ctx.index, ctx.doc, true);
+
+    const highlightCommand = (withNote: boolean) => (checking: boolean): boolean => {
+      const reader = this.app.workspace.getActiveViewOfType(ReaderView);
+      const sel = reader?.selection();
+      if (!reader?.highlights || !sel) return false;
+      if (!checking) {
+        void reader.highlights
+          .createFromRange(sel.index, sel.doc, sel.range, this.settings.lastHighlightColor, withNote)
+          .catch(console.error);
+      }
+      return true;
+    };
+    this.addCommand({ id: "highlight", name: "Highlight selection", checkCallback: highlightCommand(false) });
+    this.addCommand({ id: "highlight-note", name: "Highlight selection + note", checkCallback: highlightCommand(true) });
+    this.addCommand({
+      id: "orphaned-highlights",
+      name: "Orphaned highlights",
+      callback: () => new OrphanedHighlightsModal(this.app, this.highlights.orphaned()).open(),
+    });
 
     this.addCommand({
       id: "open-book",
@@ -67,6 +100,25 @@ export default class CatenaPlugin extends Plugin {
       this.registerEvent(this.app.vault.on("create", (f) => touch(f)));
       this.registerEvent(this.app.vault.on("delete", (f) => touch(f)));
       this.registerEvent(this.app.vault.on("rename", (f, old) => touch(f, old)));
+
+      // highlight index: initial build, then follow the metadata cache
+      for (const f of this.app.vault.getMarkdownFiles()) {
+        const fm = this.app.metadataCache.getFileCache(f)?.frontmatter;
+        if (fm?.type === "highlight") this.highlights.set(f.path, fm);
+      }
+      this.registerEvent(this.app.metadataCache.on("changed", (file, _data, cache) => {
+        if (file.extension === "md") this.highlights.set(file.path, cache.frontmatter);
+      }));
+      this.registerEvent(this.app.vault.on("delete", (f) => {
+        if (f instanceof TFile) this.highlights.delete(f.path);
+      }));
+      this.registerEvent(this.app.vault.on("rename", (f, old) => {
+        if (!(f instanceof TFile)) return;
+        this.highlights.rename(old, f.path);
+        // a rename keeps frontmatter; re-read it in case the cache has the new path already
+        const fm = this.app.metadataCache.getFileCache(f)?.frontmatter;
+        if (fm) this.highlights.set(f.path, fm);
+      }));
     });
   }
 

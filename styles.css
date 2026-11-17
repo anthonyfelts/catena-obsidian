@@ -121,3 +121,21 @@
   font-size: var(--font-smaller);
   margin-top: var(--size-4-1);
 }
+
+/* ---- highlights ---- */
+.catena-hl-hover-proxy {
+  position: absolute;
+  pointer-events: none;
+  background: transparent;
+}
+.catena-orphans ul {
+  padding-left: var(--size-4-4);
+}
+.catena-orphans li {
+  margin-bottom: var(--size-4-2);
+}
+.catena-orphans-quote,
+.catena-orphans-desc {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}

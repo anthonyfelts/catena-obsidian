@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { parse as parseYaml } from "yaml";
 import {
-  newObsidianId, koreaderId, notePath, renderNote, fromFrontmatter, replaceKindleSection, type Highlight,
+  newObsidianId, koreaderId, notePath, renderNote, fromFrontmatter, replaceKindleSection, patchFrontmatter, type Highlight,
 } from "../src/core/highlight";
 import { SafeWriter, assertOnlyMutableChanged, type VaultIO } from "../src/core/store";
 
@@ -172,5 +172,44 @@ describe("replaceKindleSection", () => {
     const old = "---\r\na: 1\r\n---\r\n> q\r\n\r\n## Kindle note\r\nold\r\n\r\n## Notes\r\nmine\r\n";
     expect(replaceKindleSection(old, "kt").text)
       .toBe("---\r\na: 1\r\n---\r\n> q\r\n\r\n## Kindle note\r\nkt\r\n\r\n## Notes\r\nmine\r\n");
+  });
+});
+
+describe("patchFrontmatter (re-anchoring / status / color; frontmatter only)", () => {
+  const note = renderNote(base(), "[Beale NIGTC, Prologue](obsidian://catena?book=b)") + "my own notes\n";
+  it("replaces start/end blocks (dropping a stale cfi) and keeps everything else", () => {
+    const out = patchFrontmatter(note, { start: loc(10), end: loc(20, { cfi: "epubcfi(/6/2!/4,/1:0,/1:5)" }) });
+    const fm = fmOf(out);
+    expect(fm.start).toEqual({ spine: 13, href: "OEBPS/ch1.xhtml", path: "/div/p[5]", text: 1, offset: 10 });
+    expect(fm.end).toEqual({ spine: 13, href: "OEBPS/ch1.xhtml", path: "/div/p[5]", text: 1, offset: 20, cfi: "epubcfi(/6/2!/4,/1:0,/1:5)" });
+    expect(fm.quote).toBe(base().quote);
+    expect(fm.verses).toEqual(["[[Revelation 1#^v1]]", "[[Psalm 23#^v1]]", "[[Daniel 2#^v28]]"]);
+    expect(() => assertOnlyMutableChanged("Highlights/x.md", note, out)).not.toThrow();
+    expect(out.slice(out.indexOf("\n---\n", 4))).toBe(note.slice(note.indexOf("\n---\n", 4)));
+  });
+  it("sets status and color; idempotent", () => {
+    const out = patchFrontmatter(note, { status: "orphaned", color: "green" });
+    expect(fmOf(out).status).toBe("orphaned");
+    expect(fmOf(out).color).toBe("green");
+    expect(patchFrontmatter(out, { status: "orphaned", color: "green" })).toBe(out);
+  });
+  it("handles Obsidian-reformatted frontmatter (flow maps, bare values) and adds a missing key", () => {
+    const hand = "---\ntype: highlight\nstart: {spine: 1, path: /p, offset: 0}\nend:\n    spine: 1\n    offset: 3\ncolor: yellow\n---\n> q\n\n## Notes\nx\n";
+    const out = patchFrontmatter(hand, { start: loc(1), end: loc(2), status: "orphaned" });
+    const fm = fmOf(out);
+    expect(fm.start).toMatchObject({ offset: 1, path: "/div/p[5]" });
+    expect(fm.end).toMatchObject({ offset: 2 });
+    expect(fm.status).toBe("orphaned");
+    expect(fm.color).toBe("yellow");
+    expect(out.endsWith("---\n> q\n\n## Notes\nx\n")).toBe(true);
+  });
+  it("keeps CRLF line endings", () => {
+    const crlf = note.replace(/\n/g, "\r\n");
+    const out = patchFrontmatter(crlf, { status: "orphaned" });
+    expect(out.includes("status: orphaned\r\n")).toBe(true);
+    expect(/[^\r]\n/.test(out)).toBe(false);
+  });
+  it("leaves text without frontmatter unchanged", () => {
+    expect(patchFrontmatter("no fm\n", { status: "orphaned" })).toBe("no fm\n");
   });
 });

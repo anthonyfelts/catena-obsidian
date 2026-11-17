@@ -7,13 +7,15 @@ import { bodyOf, rangeOf } from "../core/location";
 import { locationOfPoint, locationsOfRange } from "../core/rangeLocations";
 import { footnoteBlock, footnoteParagraphs, isNoteref } from "../core/footnotes";
 import { attachVerseMenu } from "./bibleNav";
-import { attachReaderRefs } from "./readerRefs";
+import { attachReaderRefs, type RefLayer } from "./readerRefs";
+import { attachReaderHighlights, type HighlightLayer } from "./readerHighlights";
+import { layerAt } from "../core/hittest";
 import { ensureFoliate, type FoliateView, type RelocateDetail, type SearchHit, type TocItem } from "./foliate";
 
 export const VIEW_TYPE_READER = "catena-reader";
 
 export type ReaderState = { bookId: string; position?: string };
-export type ReaderSelection = { start: Location; end: Location; text: string; doc: Document; index: number };
+export type ReaderSelection = { start: Location; end: Location; text: string; doc: Document; index: number; range: Range };
 
 /** Targets handed from openReader to a view that is still loading its book. */
 const pendingTargets = new Map<string, ReaderTarget>();
@@ -63,7 +65,9 @@ export class ReaderView extends ItemView {
   private popover: HTMLElement | null = null;
   private searchToken = 0;
   private detachVerseMenu: (() => void) | null = null;
-  private detachRefs: (() => void) | null = null;
+  private refs: RefLayer | null = null;
+  /** Highlight overlay layer of the open book (null while loading). */
+  highlights: HighlightLayer | null = null;
   private savePosition = debounce(() => this.persistPosition(), 1000, true);
 
   constructor(leaf: WorkspaceLeaf, private plugin: CatenaPlugin) {
@@ -157,8 +161,7 @@ export class ReaderView extends ItemView {
     this.searchToken++;
     try { this.savePosition.run(); } catch (e) { console.error(e); }
     this.closePopover();
-    this.detachRefs?.();
-    this.detachRefs = null;
+    this.detachLayers();
     this.detachVerseMenu?.();
     this.detachVerseMenu = null;
     disposeView(this.view);
@@ -176,8 +179,7 @@ export class ReaderView extends ItemView {
       const [bytes] = await Promise.all([this.plugin.io.readBinary(info.epubPath), ensureFoliate()]);
       if (token !== this.loadToken) return;
       const file = new File([bytes], `${info.bookId}.epub`, { type: "application/epub+zip" });
-      this.detachRefs?.();
-      this.detachRefs = null;
+      this.detachLayers();
       disposeView(this.view);
       const view = document.createElement("foliate-view") as FoliateView;
       this.view = view;
@@ -197,7 +199,13 @@ export class ReaderView extends ItemView {
 
       this.detachVerseMenu?.();
       this.detachVerseMenu = info.kind === "bible" ? attachVerseMenu(this.plugin, this) : null;
-      this.detachRefs = info.kind === "bible" ? null : attachReaderRefs(this.plugin, this);
+      this.detachLayers();
+      // highlights first: their capture-phase listeners must run before the ref layer's
+      this.highlights = attachReaderHighlights(this.plugin, this);
+      this.refs = info.kind === "bible" ? null : attachReaderRefs(this.plugin, this, {
+        yieldAt: (doc, x, y) => this.layerAt(doc, x, y)?.name === "highlight",
+        afterDecorate: (index) => this.highlights?.raise(index),
+      });
 
       const target = pendingTargets.get(info.bookId);
       pendingTargets.delete(info.bookId);
@@ -209,6 +217,21 @@ export class ReaderView extends ItemView {
       pendingTargets.delete(info.bookId);
       if (token === this.loadToken) this.showMessage(`Could not open ${info.epubPath}: ${(e as Error).message}`);
     }
+  }
+
+  private detachLayers(): void {
+    try { this.refs?.dispose(); } catch (e) { console.error(e); }
+    try { this.highlights?.dispose(); } catch (e) { console.error(e); }
+    this.refs = null;
+    this.highlights = null;
+  }
+
+  /** Which overlay layer is under a point of `doc` (iframe client coordinates); highlights win over refs. */
+  layerAt(doc: Document, x: number, y: number) {
+    return layerAt([
+      { name: "highlight" as const, entries: this.highlights?.entries(doc) ?? [] },
+      { name: "ref" as const, entries: this.refs?.entries(doc) ?? [] },
+    ], x, y);
   }
 
   // ---- API used by later tasks -------------------------------------------------------------
@@ -260,7 +283,7 @@ export class ReaderView extends ItemView {
       const href = this.view.book.sections[index]?.id;
       if (!body || !href) continue;
       const locs = locationsOfRange(range, body, index, href);
-      if (locs) return { ...locs, text: range.toString(), doc, index };
+      if (locs) return { ...locs, text: range.toString(), doc, index, range: range.cloneRange() };
     }
     return null;
   }
