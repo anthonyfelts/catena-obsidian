@@ -1,0 +1,195 @@
+import { noteName, BOOKS } from "./canon";
+import type { Location } from "./types";
+
+export type HLocation = Location & { cfi?: string };
+export type Highlight = {
+  id: string;
+  bookId: string;
+  bookTitle: string;
+  translation?: string;
+  start: HLocation;
+  end: HLocation;
+  quote: string;
+  prefix: string;
+  suffix: string;
+  color: string;
+  origin: "obsidian" | "koreader";
+  created: string;
+  /** Verse keys, "<Book> C:V" with canonical book names. */
+  verses: string[];
+  koreader?: { datetime: string; pos0: string; pos1: string };
+  status: "ok" | "orphaned" | "deleted_on_kindle";
+  kindleNote?: string;
+};
+
+// ---- ids -------------------------------------------------------------------
+
+const p2 = (n: number) => String(n).padStart(2, "0");
+
+/** `hl-<yyyyMMdd-HHmmss>-<4 base36>` in local time. */
+export function newObsidianId(now: Date, rand: () => number): string {
+  const d = `${now.getFullYear()}${p2(now.getMonth() + 1)}${p2(now.getDate())}`;
+  const t = `${p2(now.getHours())}${p2(now.getMinutes())}${p2(now.getSeconds())}`;
+  const n = Math.min(36 ** 4 - 1, Math.max(0, Math.floor(rand() * 36 ** 4)));
+  return `hl-${d}-${t}-${n.toString(36).padStart(4, "0")}`;
+}
+
+/** `kr-<first 12 hex of sha256(bookId|datetime|pos0)>`. */
+export async function koreaderId(bookId: string, datetime: string, pos0: string): Promise<string> {
+  const data = new TextEncoder().encode(`${bookId}|${datetime}|${pos0}`);
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+  const hex = Array.from(digest.slice(0, 6), (b) => b.toString(16).padStart(2, "0")).join("");
+  return `kr-${hex}`;
+}
+
+export function notePath(h: Pick<Highlight, "id">, bookShortTitle: string): string {
+  // eslint-disable-next-line no-control-regex
+  let t = bookShortTitle.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-").trim().replace(/[. ]+$/, "");
+  if (t === "") t = "Untitled";
+  return `Highlights/${t}/${h.id}.md`;
+}
+
+// ---- frontmatter -----------------------------------------------------------
+
+/** JSON-style double-quoted YAML scalar (also escapes YAML-only line separators). */
+function q(s: string): string {
+  return JSON.stringify(s).replace(/[\u0085\u2028\u2029]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+}
+
+function renderLoc(key: string, l: HLocation): string[] {
+  const out = [`${key}:`, `  spine: ${l.spine}`, `  href: ${q(l.href)}`, `  path: ${q(l.path)}`, `  text: ${l.text}`, `  offset: ${l.offset}`];
+  if (l.cfi) out.push(`  cfi: ${q(l.cfi)}`);
+  return out;
+}
+
+const VERSE_KEY = /^(.+) (\d+):(\d+)$/;
+
+function verseLink(key: string): string {
+  const m = VERSE_KEY.exec(key);
+  if (!m) throw new Error(`bad verse key: ${key}`);
+  return `[[${noteName(m[1], Number(m[2]))}#^v${m[3]}]]`;
+}
+
+let nameToBook: Map<string, string> | null = null;
+function verseKeyFromLink(link: string): string | null {
+  const m = /^\[\[([^\]#|]+)#\^v(\d+)(?:\|[^\]]*)?\]\]$/.exec(link.trim());
+  if (!m) return null;
+  const cm = /^(.+) (\d+)$/.exec(m[1].trim());
+  if (!cm) return null;
+  if (!nameToBook) {
+    nameToBook = new Map();
+    for (const b of BOOKS) nameToBook.set(noteName(b, 1).replace(/ 1$/, ""), b);
+  }
+  const book = nameToBook.get(cm[1]);
+  return book ? `${book} ${Number(cm[2])}:${Number(m[2])}` : null;
+}
+
+function renderFrontmatter(h: Highlight): string {
+  const lines = [
+    "---",
+    "type: highlight",
+    `book: ${q(`[[${h.bookTitle}]]`)}`,
+    `book_id: ${q(h.bookId)}`,
+    h.translation ? `translation: ${q(h.translation)}` : "translation:",
+    ...renderLoc("start", h.start),
+    ...renderLoc("end", h.end),
+    `quote: ${q(h.quote)}`,
+    `prefix: ${q(h.prefix)}`,
+    `suffix: ${q(h.suffix)}`,
+    `color: ${q(h.color)}`,
+    `origin: ${h.origin}`,
+    `created: ${q(h.created)}`,
+  ];
+  if (h.verses.length) lines.push("verses:", ...h.verses.map((v) => `  - ${q(verseLink(v))}`));
+  else lines.push("verses: []");
+  if (h.koreader) {
+    lines.push("koreader:", `  datetime: ${q(h.koreader.datetime)}`, `  pos0: ${q(h.koreader.pos0)}`, `  pos1: ${q(h.koreader.pos1)}`);
+  }
+  lines.push(`status: ${h.status}`, "---");
+  return lines.join("\n");
+}
+
+/**
+ * Full note text. `sourceLink` is the complete markdown link for the attribution line,
+ * e.g. `[Beale NIGTC, 1:1–20 Prologue](obsidian://catena?...)`.
+ */
+export function renderNote(h: Highlight, sourceLink: string): string {
+  const quote = h.quote.split(/\r?\n/).map((l) => (l === "" ? ">" : `> ${l}`)).join("\n");
+  const kindle = h.kindleNote ? `${h.kindleNote}\n` : "";
+  return `${renderFrontmatter(h)}\n${quote}\n> — ${sourceLink}\n\n## Kindle note\n${kindle}\n## Notes\n`;
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const str = (v: unknown): string | undefined => (typeof v === "string" ? v : typeof v === "number" ? String(v) : undefined);
+
+function loc(v: unknown): HLocation | null {
+  if (!isObj(v)) return null;
+  const { spine, offset, text } = v;
+  if (typeof spine !== "number" || typeof offset !== "number" || typeof v.href !== "string" || typeof v.path !== "string") return null;
+  const out: HLocation = { spine, href: v.href, path: v.path, text: typeof text === "number" ? text : 1, offset };
+  if (typeof v.cfi === "string" && v.cfi) out.cfi = v.cfi;
+  return out;
+}
+
+/**
+ * Build a Highlight from parsed frontmatter (Obsidian's metadataCache object).
+ * The id is the note's file name (not stored in frontmatter): pass it as `id`.
+ */
+export function fromFrontmatter(fm: Record<string, unknown>, id?: string): Highlight | null {
+  if (fm.type !== "highlight") return null;
+  const hid = id ?? str(fm.id);
+  const bookId = str(fm.book_id);
+  const start = loc(fm.start);
+  const end = loc(fm.end);
+  const quote = str(fm.quote);
+  if (!hid || !bookId || !start || !end || quote === undefined) return null;
+  const origin = fm.origin === "koreader" ? "koreader" : "obsidian";
+  const status = fm.status === "orphaned" || fm.status === "deleted_on_kindle" ? fm.status : "ok";
+  const bookLink = str(fm.book) ?? "";
+  const bm = /^\[\[([^\]|]*)(?:\|[^\]]*)?\]\]$/.exec(bookLink.trim());
+  const verses: string[] = [];
+  const rawVerses = Array.isArray(fm.verses) ? fm.verses : [];
+  for (const v of rawVerses) {
+    const k = typeof v === "string" ? (VERSE_KEY.test(v) ? v : verseKeyFromLink(v)) : null;
+    if (k) verses.push(k);
+  }
+  const h: Highlight = {
+    id: hid, bookId, bookTitle: bm ? bm[1] : bookLink, translation: str(fm.translation) || undefined,
+    start, end, quote, prefix: str(fm.prefix) ?? "", suffix: str(fm.suffix) ?? "",
+    color: str(fm.color) ?? "yellow", origin, created: str(fm.created) ?? "", verses, status,
+  };
+  if (isObj(fm.koreader)) {
+    const { datetime, pos0, pos1 } = fm.koreader;
+    if (typeof datetime === "string" && typeof pos0 === "string" && typeof pos1 === "string") h.koreader = { datetime, pos0, pos1 };
+  }
+  return h;
+}
+
+// ---- Kindle section --------------------------------------------------------
+
+const FM_RE = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/;
+const KINDLE_RE = /^## Kindle note[ \t]*$/m;
+const NOTES_RE = /^## Notes[ \t]*$/m;
+
+/**
+ * Rewrite only the `## Kindle note` section of a whole note. Everything from `## Notes` on is
+ * untouched. Missing section: inserted directly before `## Notes`, else at end of file.
+ */
+export function replaceKindleSection(body: string, text: string): string {
+  const fm = FM_RE.exec(body);
+  const head = fm ? fm[0] : "";
+  const rest = body.slice(head.length);
+  const section = `## Kindle note\n${text === "" ? "" : text + "\n"}`;
+  const k = KINDLE_RE.exec(rest);
+  if (k) {
+    const after = rest.slice(k.index + k[0].length);
+    const next = /\r?\n## /.exec(after);
+    if (!next) return head + rest.slice(0, k.index) + section;
+    const tail = rest.slice(k.index + k[0].length + next.index + 1);
+    return head + rest.slice(0, k.index) + section + "\n" + tail;
+  }
+  const n = NOTES_RE.exec(rest);
+  if (n) return head + rest.slice(0, n.index) + section + "\n" + rest.slice(n.index);
+  const sep = rest === "" || rest.endsWith("\n") ? "" : "\n";
+  return head + rest + sep + section;
+}
