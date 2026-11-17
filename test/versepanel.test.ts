@@ -89,3 +89,27 @@ describe("refsInSpine", () => {
     expect(out.map((x) => x.id)).toEqual(["a"]);
   });
 });
+
+describe("case-insensitive links and exact emits", () => {
+  it("matches link case-insensitively", () => {
+    expect(backlinksForVerse([{ path: "a.md", links: L("romans 8#^v28") }], "Romans 8", 28)).toEqual(["a.md"]);
+    const ix = new LinkIndex();
+    ix.set("a.md", L("ROMANS 8#^v28"), false);
+    expect(ix.forVerse("Romans 8", 28)).toEqual(["a.md"]);
+  });
+  it("emits only on real change; unsubscribe works; excluded notes never appear", () => {
+    const ix = new LinkIndex();
+    let n = 0;
+    const off = ix.onChange(() => n++);
+    ix.set("a.md", L("Romans 8#^v28"), false); expect(n).toBe(1);
+    ix.set("a.md", L("Romans 8#^v28|alias", "Romans 8#^v28", "Other"), false); expect(n).toBe(1); // same slots
+    ix.set("n.md", L("Romans 8"), false); expect(n).toBe(1); // no verse links, never indexed
+    ix.set("a.md", L("Romans 8#^v29"), false); expect(n).toBe(2);
+    ix.set("sp.md", L("Romans 8#^v29"), true); expect(n).toBe(2); // study page / highlight
+    expect(ix.forVerse("Romans 8", 29)).toEqual(["a.md"]);
+    ix.delete("missing.md"); expect(n).toBe(2);
+    ix.delete("a.md"); expect(n).toBe(3);
+    off();
+    ix.set("b.md", L("Romans 8#^v1"), false); expect(n).toBe(3);
+  });
+});

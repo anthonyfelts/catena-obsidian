@@ -120,7 +120,7 @@ export default class CatenaPlugin extends Plugin {
 
       // verse-link index: initial build, then follow the metadata cache
       const indexLinks = (f: TFile, cache: { links?: { link: string }[]; embeds?: { link: string }[]; frontmatter?: Record<string, unknown> } | null) =>
-        this.linkIndex.set(f.path, [...(cache?.links ?? []), ...(cache?.embeds ?? [])], cache?.frontmatter?.type === "highlight");
+        this.linkIndex.set(f.path, [...(cache?.links ?? []), ...(cache?.embeds ?? [])], ["highlight", "study-page"].includes(String(cache?.frontmatter?.type)));
       for (const f of this.app.vault.getMarkdownFiles()) indexLinks(f, this.app.metadataCache.getFileCache(f));
       this.registerEvent(this.app.metadataCache.on("changed", (file, _d, cache) => {
         if (file.extension === "md") indexLinks(file, cache);

@@ -38,13 +38,14 @@ export function parseVerseLink(link: string): { name: string; verse: number } | 
   return name ? { name, verse: Number(m[1]) } : null;
 }
 
-const slot = (name: string, verse: number) => `${name}\u0000${verse}`;
+/** Obsidian resolves links case-insensitively. */
+const slot = (name: string, verse: number) => `${name.toLowerCase()}\u0000${verse}`;
 
 /** Paths of notes whose links target `<noteName>#^v<verse>` (each once, in input order). */
 export function backlinksForVerse(linkCaches: readonly LinkCache[], noteName: string, verse: number): string[] {
   const out: string[] = [];
   for (const c of linkCaches) {
-    if (c.links.some((l) => { const p = parseVerseLink(l.link); return p?.name === noteName && p.verse === verse; })) out.push(c.path);
+    if (c.links.some((l) => { const p = parseVerseLink(l.link); return p?.name.toLowerCase() === noteName.toLowerCase() && p.verse === verse; })) out.push(c.path);
   }
   return out;
 }
@@ -55,23 +56,29 @@ export class LinkIndex {
   private bySlot = new Map<string, Set<string>>();
   private listeners = new Set<() => void>();
 
-  /** Index a note's links; highlight notes are skipped (they are listed under Your highlights). */
-  set(path: string, links: readonly LinkLike[] | undefined, isHighlight: boolean): void {
-    const had = this.drop(path);
+  /**
+   * Index a note's links. `excluded` notes (highlight notes, study pages) are skipped. Emits only
+   * when the note's verse-link set actually changed.
+   */
+  set(path: string, links: readonly LinkLike[] | undefined, excluded: boolean): void {
+    const before = this.byPath.get(path);
     const slots = new Set<string>();
-    if (!isHighlight) {
+    if (!excluded) {
       for (const l of links ?? []) {
         const p = parseVerseLink(l.link);
         if (p) slots.add(slot(p.name, p.verse));
       }
     }
+    const same = before ? before.size === slots.size && [...slots].every((x) => before.has(x)) : slots.size === 0;
+    if (same) return;
+    this.drop(path);
     for (const s of slots) {
       let set = this.bySlot.get(s);
       if (!set) this.bySlot.set(s, (set = new Set()));
       set.add(path);
     }
     if (slots.size) this.byPath.set(path, slots);
-    if (had || slots.size) this.emit();
+    this.emit();
   }
 
   delete(path: string): void {

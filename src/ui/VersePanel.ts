@@ -13,8 +13,10 @@ import { pageData, renderCites, renderHighlights, renderNotes, renderXrefs } fro
 
 export const VIEW_TYPE_VERSE_PANEL = "catena-verse-panel";
 
+const HINT_SELECT = "Select text to see its references";
+
 type State =
-  | { kind: "empty" }
+  | { kind: "empty"; hint?: string }
   | { kind: "verse"; key: string }
   | { kind: "refs"; refs: Ref[] };
 
@@ -24,7 +26,8 @@ export class VersePanel extends ItemView {
   private stopFollow: (() => void) | null = null;
   private schedule = debounce(() => void this.render().catch(console.error), 150, true);
   private follow = debounce(() => void this.followActive().catch(console.error), 150, true);
-  private followed: WorkspaceLeaf | null = null;
+  private followed: unknown = null;
+  private followToken = 0;
 
   constructor(leaf: WorkspaceLeaf, private plugin: CatenaPlugin) {
     super(leaf);
@@ -45,12 +48,17 @@ export class VersePanel extends ItemView {
   }
 
   async onClose(): Promise<void> {
+    this.schedule.cancel();
+    this.follow.cancel();
+    this.followToken++;
+    this.token++;
     this.stopFollow?.();
     this.stopFollow = null;
   }
 
   /** Show a specific verse (verse menu, Reading-view click, editor cursor). */
   setVerse(key: string): void {
+    if (this.state.kind === "verse" && this.state.key === key) return; // no-op: keep expansion and scroll
     this.state = { kind: "verse", key };
     this.schedule();
   }
@@ -58,12 +66,13 @@ export class VersePanel extends ItemView {
   // ---- following ---------------------------------------------------------------------------
 
   private attach(leaf: WorkspaceLeaf | null): void {
-    if (!leaf || leaf === this.leaf || leaf === this.followed) return;
+    if (!leaf || leaf === this.leaf) return;
     const view = leaf.view;
     if (!(view instanceof ReaderView) && !(view instanceof MarkdownView)) return;
+    if (view === this.followed) return; // keyed on the view instance: a leaf can swap its view
     this.stopFollow?.();
     this.stopFollow = null;
-    this.followed = leaf;
+    this.followed = view;
     if (view instanceof ReaderView) {
       const offs = [view.onRelocate(() => this.follow()), view.onSelectionChange(() => this.follow())];
       this.stopFollow = () => offs.forEach((f) => f());
@@ -72,21 +81,46 @@ export class VersePanel extends ItemView {
   }
 
   private async followActive(): Promise<void> {
-    const view = this.followed?.view;
+    const view = this.followed;
+    const token = ++this.followToken;
     if (view instanceof ReaderView) {
       if (!view.view?.book) return;
       if (view.info?.kind === "bible") {
         const key = await readerVerse(this.plugin, view);
-        if (key) this.setVerse(key);
+        if (key && token === this.followToken) this.setVerse(key);
         return;
       }
       const sel = view.selection();
-      if (!sel) { this.state = { kind: "empty" }; this.schedule(); return; }
+      if (!sel) { this.state = { kind: "empty", hint: HINT_SELECT }; this.schedule(); return; }
       const refs = await selectionRefs(this.plugin, view, sel);
+      if (token !== this.followToken) return;
       this.state = { kind: "refs", refs };
       this.schedule();
+    } else if (view instanceof MarkdownView) {
+      this.followStudyPage(view);
     }
-    // study pages are followed by the editor extension (cursor) and Reading-view clicks
+    // later cursor moves in a study page come from the editor extension; Reading-view clicks call setVerse
+  }
+
+  /** Switched to a markdown view: follow it when it is a study page, else leave the panel as is. */
+  private followStudyPage(view: MarkdownView): void {
+    const file = view.file;
+    const fm = file ? this.app.metadataCache.getFileCache(file)?.frontmatter : undefined;
+    const chapter = Number(fm?.chapter);
+    if (fm?.type !== "study-page" || typeof fm.book !== "string" || !Number.isInteger(chapter)) return;
+    if (view.getMode() === "source") {
+      const ed = view.editor;
+      const first = ed.getCursor().line;
+      const lines: string[] = [];
+      for (let n = first; n < ed.lineCount() && n <= first + 40; n++) lines.push(ed.getLine(n));
+      const verse = verseAtLine(lines, 0);
+      if (verse !== null) return this.setVerse(verseKey(fm.book, chapter, verse));
+    }
+    // Reading view (or no verse at the cursor): keep the verse only if it is in this chapter
+    const cur = this.state.kind === "verse" ? parseVerseKey(this.state.key) : null;
+    if (cur && cur.book === fm.book && cur.chapter === chapter) return;
+    this.state = { kind: "empty", hint: "Click a verse to see its notes and citations" };
+    this.schedule();
   }
 
   // ---- rendering ---------------------------------------------------------------------------
@@ -95,7 +129,7 @@ export class VersePanel extends ItemView {
     const token = ++this.token;
     const out = createDiv();
     try {
-      if (this.state.kind === "empty") out.createDiv({ cls: "catena-vp-hint", text: "Select text to see its references" });
+      if (this.state.kind === "empty") out.createDiv({ cls: "catena-vp-hint", text: this.state.hint ?? HINT_SELECT });
       else if (this.state.kind === "refs") await this.renderRefs(out, this.state.refs);
       else await this.renderVerse(out, this.state.key);
     } catch (e) {

@@ -4,7 +4,7 @@ import type CatenaPlugin from "../main";
 import { noteName } from "../core/canon";
 import { isGuessed, type BookCites } from "../core/refsindex";
 import { buildChapterCites, type ChapterCite } from "../core/studyRows";
-import { groupCitesByBook, page } from "../core/versePanel";
+import { groupCitesByBook, page, PAGE_SIZE } from "../core/versePanel";
 import type { StudyNote, Target } from "../core/types";
 import { openReader } from "./ReaderView";
 
@@ -91,13 +91,16 @@ export function renderCites(plugin: CatenaPlugin, panel: HTMLElement, data: Page
         if (ref.snippet) item.createDiv({ cls: "catena-sp-snippet", text: ref.snippet });
       }
     };
-    const first = page(items);
+    let k = 0;
+    const first = page(items, PAGE_SIZE, k);
     draw(first.items);
     if (first.remaining > 0) {
       const more = g.createEl("button", { text: `Show more (${first.remaining})`, cls: "catena-sp-more" });
       more.onclick = () => {
-        draw(items.slice(first.items.length));
-        more.remove();
+        const next = page(items, PAGE_SIZE, ++k);
+        draw(next.items);
+        if (next.remaining > 0) more.setText(`Show more (${next.remaining})`);
+        else more.remove();
       };
     }
   }
