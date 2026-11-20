@@ -287,7 +287,12 @@ export class SafeWriter {
   async createHighlightsBase(text: string): Promise<boolean> {
     if (await this.io.exists(ALL_HIGHLIGHTS_BASE)) return false;
     await this.mkParent(ALL_HIGHLIGHTS_BASE);
-    await this.io.write(ALL_HIGHLIGHTS_BASE, text);
+    try {
+      await this.io.write(ALL_HIGHLIGHTS_BASE, text);
+    } catch (e) {
+      if (await this.io.exists(ALL_HIGHLIGHTS_BASE)) return false; // lost a race: already exists
+      throw e;
+    }
     this.onWrite?.(ALL_HIGHLIGHTS_BASE);
     return true;
   }

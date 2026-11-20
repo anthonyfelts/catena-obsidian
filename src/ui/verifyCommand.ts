@@ -1,27 +1,8 @@
 /** "Verify sources" command (read-only) and the Highlights Bases view. */
 import { Modal, Notice, Platform, type App } from "obsidian";
 import type CatenaPlugin from "../main";
+import { createBaseOnce } from "../core/basesOnce";
 import { formatReport, verifyVault, type VerifyResult } from "../core/verify";
-
-/**
- * Minimal Bases view (Obsidian 1.9+ `.base` YAML): a global `filters` block and one table view whose
- * `order` lists the columns. Bare names are note properties (frontmatter); `file.inFolder()` is a
- * file function. Created only if absent, never overwritten.
- */
-export const ALL_HIGHLIGHTS_BASE_TEXT = `filters:
-  and:
-    - file.inFolder("Highlights")
-    - type == "highlight"
-views:
-  - type: table
-    name: All highlights
-    order:
-      - book
-      - color
-      - origin
-      - created
-      - status
-`;
 
 type NodeFsPromises = { readFile(p: string): Promise<Uint8Array> };
 
@@ -87,7 +68,7 @@ export async function runVerify(plugin: CatenaPlugin): Promise<void> {
   new VerifyModal(plugin.app, result, root ? undefined : "Source EPUBs were not checked (desktop app only).").open();
 }
 
-/** Create the All highlights view when absent. Callers only invoke it once highlights exist. */
-export async function ensureHighlightsBase(plugin: CatenaPlugin): Promise<void> {
-  await plugin.writer.createHighlightsBase(ALL_HIGHLIGHTS_BASE_TEXT);
+/** Create the All highlights view at most once per vault (see core/basesOnce). */
+export function ensureHighlightsBase(plugin: CatenaPlugin): Promise<void> {
+  return createBaseOnce(plugin, plugin.writer, () => plugin.savePluginData());
 }

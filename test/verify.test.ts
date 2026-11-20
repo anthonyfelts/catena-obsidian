@@ -132,7 +132,8 @@ describe("verifyVault", () => {
   });
 });
 
-import { ALL_HIGHLIGHTS_BASE } from "../src/core/store";
+import { createBaseOnce, ALL_HIGHLIGHTS_BASE_TEXT } from "../src/core/basesOnce";
+import { SafeWriter, ALL_HIGHLIGHTS_BASE } from "../src/core/store";
 import { parseFontSize } from "../src/core/fontSize";
 
 describe("settings and base helpers", () => {
@@ -142,5 +143,76 @@ describe("settings and base helpers", () => {
   });
   it("base path is under Highlights", () => {
     expect(ALL_HIGHLIGHTS_BASE).toBe("Highlights/All highlights.base");
+  });
+});
+
+describe("verifyVault manifests", () => {
+  it("corrupt manifest is treated as empty", async () => {
+    const e = await env();
+    e.vault["_system/bibles/bad/manifest.json"] = "{not json";
+    const r = await verifyVault(e.io, opts(e));
+    expect(r.mismatches).toEqual([]);
+    expect(r.checked.copies).toBe(1);
+  });
+
+  it("checks _system/books manifests and differing source/copy shas", async () => {
+    const e = await env();
+    const copy = enc("copy bytes"), src = enc("source bytes");
+    e.vault["_system/epubs/b.epub"] = copy;
+    e.ext["/proj/library/b.epub"] = src;
+    e.vault["_system/books/b/manifest.json"] = JSON.stringify({
+      source: "library/b.epub", source_sha256: await sha256Hex(src), copy: "_system/epubs/b.epub",
+      copy_sha256: await sha256Hex(copy), content_fingerprint: "f", imported_at: "x",
+    });
+    const r = await verifyVault(e.io, opts(e));
+    expect(r.checked).toEqual({ sources: 2, copies: 2, regions: 1 });
+    expect(r.mismatches).toEqual([]);
+  });
+});
+
+describe("createBaseOnce", () => {
+  const mk = () => {
+    let exists = false, writes = 0, existsCalls = 0;
+    const io = {
+      exists: async () => { existsCalls++; return exists; },
+      mkdir: async () => {},
+      write: async () => { await Promise.resolve(); writes++; exists = true; },
+    } as unknown as VaultIO;
+    return { writer: new SafeWriter(io), get writes() { return writes; }, get existsCalls() { return existsCalls; } };
+  };
+
+  it("concurrent calls write exactly once, then do nothing more", async () => {
+    const m = mk(), state = { basesCreated: false };
+    let saves = 0;
+    await Promise.all(Array.from({ length: 20 }, () => createBaseOnce(state, m.writer, async () => { saves++; })));
+    expect(m.writes).toBe(1);
+    expect(state.basesCreated).toBe(true);
+    expect(saves).toBe(1);
+    const calls = m.existsCalls;
+    await createBaseOnce(state, m.writer, async () => { saves++; });
+    expect(m.writes).toBe(1);
+    expect(m.existsCalls).toBe(calls);
+  });
+
+  it("does not recreate a deleted base once recorded", async () => {
+    const m = mk();
+    await createBaseOnce({ basesCreated: true }, m.writer, async () => {});
+    expect(m.writes).toBe(0);
+    expect(m.existsCalls).toBe(0);
+  });
+
+  it("a write that loses a race with an existing file is a no-op", async () => {
+    let n = 0;
+    const io = {
+      exists: async () => n++ > 0,
+      mkdir: async () => {},
+      write: async () => { throw new Error("File already exists"); },
+    } as unknown as VaultIO;
+    expect(await new SafeWriter(io).createHighlightsBase("x")).toBe(false);
+  });
+
+  it("base text uses note-prefixed properties", () => {
+    expect(ALL_HIGHLIGHTS_BASE_TEXT).toContain('note.type == "highlight"');
+    expect(ALL_HIGHLIGHTS_BASE_TEXT).toContain("- note.book");
   });
 });

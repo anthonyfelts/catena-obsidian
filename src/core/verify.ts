@@ -63,7 +63,12 @@ export async function verifyVault(io: VaultIO, opts: VerifyOptions = {}): Promis
   }
 
   for (const mpath of manifests) {
-    const m = JSON.parse(await io.read(mpath)) as Partial<Manifest>;
+    let m: Partial<Manifest>;
+    try {
+      m = (JSON.parse(await io.read(mpath)) as Partial<Manifest> | null) ?? {};
+    } catch {
+      m = {}; // unreadable or corrupt manifest: treated as empty
+    }
 
     if (m.source !== undefined && opts.readExternal) {
       out.checked.sources++;

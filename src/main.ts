@@ -14,7 +14,7 @@ import type { FingerprintCache } from "./core/koreader";
 import { importKoreader } from "./ui/koreaderImport";
 import { ensureHighlightsBase, runVerify } from "./ui/verifyCommand";
 
-type PluginData = Partial<CatenaSettings> & { positions?: Record<string, string>; kindleFingerprints?: FingerprintCache };
+type PluginData = Partial<CatenaSettings> & { positions?: Record<string, string>; kindleFingerprints?: FingerprintCache; basesCreated?: boolean };
 
 export default class CatenaPlugin extends Plugin {
   settings!: CatenaSettings;
@@ -22,6 +22,8 @@ export default class CatenaPlugin extends Plugin {
   positions: Record<string, string> = {};
   /** Content fingerprints of Kindle EPUBs by path (reused while size and mtime match). */
   kindleFingerprints: FingerprintCache = {};
+  /** Set once the All highlights base was created (or found); it is never recreated. */
+  basesCreated = false;
   io!: VaultIO;
   store!: Store;
   writer!: SafeWriter;
@@ -193,7 +195,8 @@ export default class CatenaPlugin extends Plugin {
 
   async loadSettings(): Promise<void> {
     const data = ((await this.loadData()) ?? {}) as PluginData;
-    const { positions, kindleFingerprints, ...settings } = data;
+    const { positions, kindleFingerprints, basesCreated, ...settings } = data;
+    this.basesCreated = basesCreated === true;
     this.positions = positions && typeof positions === "object" ? { ...positions } : {};
     this.kindleFingerprints = kindleFingerprints && typeof kindleFingerprints === "object" ? { ...kindleFingerprints } : {};
     this.settings = mergeSettings(settings);
@@ -204,7 +207,7 @@ export default class CatenaPlugin extends Plugin {
   }
 
   async savePluginData(): Promise<void> {
-    const data: PluginData = { ...this.settings, positions: this.positions, kindleFingerprints: this.kindleFingerprints };
+    const data: PluginData = { ...this.settings, positions: this.positions, kindleFingerprints: this.kindleFingerprints, basesCreated: this.basesCreated };
     await this.saveData(data);
   }
 }
