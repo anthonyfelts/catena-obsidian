@@ -9,7 +9,7 @@ import { HighlightIndex } from "./core/highlightIndex";
 import { registerStudyPage } from "./ui/studyPage";
 import { LinkIndex } from "./core/versePanel";
 import { revealVersePanel, studyCursorExtension, VersePanel, VIEW_TYPE_VERSE_PANEL } from "./ui/VersePanel";
-import { OpenBookModal, OrphanedHighlightsModal } from "./ui/modals";
+import { OpenBookModal, OrphanedHighlightsModal, openInsertVerse } from "./ui/modals";
 import type { FingerprintCache } from "./core/koreader";
 import { importKoreader } from "./ui/koreaderImport";
 
@@ -113,6 +113,12 @@ export default class CatenaPlugin extends Plugin {
       id: "go-to-verse",
       name: "Go to verse…",
       callback: () => void openGoToVerse(this).catch(console.error),
+    });
+
+    this.addCommand({
+      id: "insert-verse",
+      name: "Insert verse…",
+      editorCallback: (editor, ctx) => void openInsertVerse(this, editor, ctx).catch(console.error),
     });
 
     this.registerObsidianProtocolHandler("catena", (params) => {
