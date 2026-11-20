@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseTyped } from "../src/core/canon";
-import { parseVerseKey, sectionVerses, verseAtPoint, verseKey, versesInRange } from "../src/core/verses";
+import { cachedSectionVerses, parseVerseKey, sectionVerses, verseAtPoint, verseKey, versesInRange } from "../src/core/verses";
 import type { Location, Target, VerseMap } from "../src/core/types";
 
 const loc = (spine: number, n: number): Location => ({ spine, href: `s${spine}.xhtml`, path: "/p", text: 1, offset: n });
@@ -89,5 +89,17 @@ describe("parseTyped", () => {
     for (const s of ["", "Rom", "Foo 1:1", "Rom 0:1", "Rom 8:0", "Rom 8:5-3", "Rom 8:", "Rom x", "8:28", "Rom 3:1-2:5"]) {
       expect(parseTyped(s), s).toBeNull();
     }
+  });
+});
+
+describe("cachedSectionVerses", () => {
+  it("computes once per (versemap, spine) and recomputes for a reloaded versemap", () => {
+    const map = mkMap({ 1: [1, 2] }, "Romans", 5);
+    const a = cachedSectionVerses(map, 5);
+    expect(a).toEqual(sectionVerses(map, 5));
+    expect(cachedSectionVerses(map, 5)).toBe(a);
+    expect(cachedSectionVerses(map, 6)).toEqual([]);
+    const reloaded = mkMap({ 1: [1, 2, 3] }, "Romans", 5);
+    expect(cachedSectionVerses(reloaded, 5)).toHaveLength(3);
   });
 });

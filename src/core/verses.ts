@@ -45,6 +45,20 @@ export function sectionVerses(map: VerseMap, spine: number): SectionVerse[] {
   return rows.map(({ key, start, end }) => ({ key, start, end }));
 }
 
+const sectionCache = new WeakMap<VerseMap, Map<number, SectionVerse[]>>();
+
+/**
+ * sectionVerses memoized per (versemap object, spine). The Store hands back one object per translation until it
+ * reloads, so a reload recomputes. The returned array is shared: callers must not mutate it.
+ */
+export function cachedSectionVerses(map: VerseMap, spine: number): SectionVerse[] {
+  let bySpine = sectionCache.get(map);
+  if (!bySpine) sectionCache.set(map, (bySpine = new Map()));
+  let rows = bySpine.get(spine);
+  if (!rows) bySpine.set(spine, (rows = sectionVerses(map, spine)));
+  return rows;
+}
+
 /**
  * Last verse whose start is at or before the point. `cmp(loc)` is negative (or 0) when `loc`
  * is before (at) the point, positive when after. Binary search over document-ordered verses.

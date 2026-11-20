@@ -7,7 +7,7 @@ import { rangeOf } from "../core/location";
 import { effectiveRefs, isGuessed } from "../core/refsindex";
 import type { Ref } from "../core/types";
 import { refsInSpine, verseAtLine } from "../core/versePanel";
-import { parseVerseKey, sectionVerses, verseAtPoint, verseKey } from "../core/verses";
+import { cachedSectionVerses, parseVerseKey, verseAtPoint, verseKey } from "../core/verses";
 import { openStudyPage } from "./bibleNav";
 import { ReaderView } from "./ReaderView";
 import { pageData, renderCites, renderHighlights, renderNotes, renderXrefs } from "./verseSections";
@@ -211,7 +211,7 @@ async function readerVerse(plugin: CatenaPlugin, reader: ReaderView): Promise<st
   }
   if (!doc || index === undefined || !point) return null;
   const d = doc, p = point;
-  const verses = sectionVerses(await plugin.store.versemap(reader.bookId), index);
+  const verses = cachedSectionVerses(await plugin.store.versemap(reader.bookId), index);
   const hit = verseAtPoint(verses, (loc) => {
     const r = rangeOf(d, loc, loc);
     return r ? r.compareBoundaryPoints(Range.START_TO_START, p) : 1;
