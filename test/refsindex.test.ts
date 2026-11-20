@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { citationsFor, effectiveRefs, isGuessed, matchOverrides, parseRefId, targetLabel } from "../src/core/refsindex";
+import { bibleSourceLabel, citationsFor, effectiveRefs, isGuessed, matchOverrides, parseRefId, targetLabel } from "../src/core/refsindex";
 import type { CitesFile, Confidence, Override, Ref, Target } from "../src/core/types";
 
 const loc = (spine: number, path: string, text = 1, offset = 0) => ({ spine, href: `s${spine}.xhtml`, path, text, offset });
@@ -117,5 +117,21 @@ describe("targetLabel", () => {
     expect(targetLabel(tgt("Daniel", 2, 28))).toBe("Daniel 2:28");
     expect(targetLabel(tgt("Daniel", 2, 28, 30))).toBe("Daniel 2:28–30");
     expect(targetLabel({ book: "Revelation", chapter: 2, verse: 1, chapter_end: 3, verse_end: 22 })).toBe("Revelation 2:1–3:22");
+  });
+});
+
+describe("bibleSourceLabel", () => {
+  it("names the book once for a same-chapter range", () => {
+    expect(bibleSourceLabel("NASB 2020", ["Romans 8:28", "Romans 8:29"])).toBe("NASB 2020, Romans 8:28–29");
+  });
+  it("cross-chapter range", () => {
+    expect(bibleSourceLabel("NASB 2020", ["Romans 8:38", "Romans 8:39", "Romans 9:1", "Romans 9:2"])).toBe("NASB 2020, Romans 8:38–9:2");
+  });
+  it("single verse and no verses", () => {
+    expect(bibleSourceLabel("ESV 2007", ["Psalms 23:1"])).toBe("ESV 2007, Psalms 23:1");
+    expect(bibleSourceLabel("ESV 2007", [])).toBe("ESV 2007");
+  });
+  it("across books keeps both names", () => {
+    expect(bibleSourceLabel("NKJV", ["Jude 1:25", "Revelation 1:1"])).toBe("NKJV, Jude 1:25–Revelation 1:1");
   });
 });

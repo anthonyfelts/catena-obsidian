@@ -24,7 +24,7 @@ import { bibleVerseKeys, bookVerseKeys } from "./highlightVerses";
 import type { HighlightIndex } from "./highlightIndex";
 import { bodyOf, fromXPointer, rangeOf } from "./location";
 import { parseLuaTable } from "./lua";
-import { effectiveRefs } from "./refsindex";
+import { bibleSourceLabel, effectiveRefs } from "./refsindex";
 import { buildSectionText, isBibleNoteAnchor, rangeQuote, sameQuote, selectorForRange } from "./sectionText";
 import { parseFrontmatter, type SafeWriter, type Store, type VaultIO } from "./store";
 import type { BookInfo, Location, Manifest } from "./types";
@@ -532,7 +532,7 @@ async function upsert(deps: ImportDeps, ctx: BookCtx, a: KoAnnotation, id: strin
     color, origin: "koreader", created: koCreated(a.datetime), verses, koreader: kor, status: "ok",
   };
   const label = bible
-    ? (verses.length ? `${ctx.shortTitle}, ${verses[0]}${verses.length > 1 ? `–${verses[verses.length - 1]}` : ""}` : ctx.shortTitle)
+    ? bibleSourceLabel(ctx.shortTitle, verses)
     : (a.chapter?.trim() ? `${ctx.shortTitle}, ${a.chapter.trim()}` : ctx.shortTitle);
   const target = locs.resolved
     ? { loc: { spine: locs.start.spine, href: locs.start.href, path: locs.start.path, text: locs.start.text, offset: locs.start.offset } }

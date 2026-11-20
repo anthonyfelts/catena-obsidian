@@ -111,3 +111,17 @@ export function targetLabel(t: Target): string {
   if (t.verse_end !== t.verse) return `${head}–${t.verse_end}`;
   return head;
 }
+
+/** "Romans 8:28–29" for verse keys in reading order (first..last); "" when empty. */
+export function versesLabel(verses: string[]): string {
+  if (!verses.length) return "";
+  const a = parseVerseKey(verses[0]);
+  const b = parseVerseKey(verses[verses.length - 1]);
+  if (!a || !b || a.book !== b.book) return verses.length > 1 ? `${verses[0]}–${verses[verses.length - 1]}` : verses[0];
+  return targetLabel({ book: a.book, chapter: a.chapter, verse: a.verse, chapter_end: b.chapter, verse_end: b.verse });
+}
+
+/** Source label of a Bible highlight: "NASB 2020, Romans 8:28–29" (just the title without verses). */
+export function bibleSourceLabel(title: string, verses: string[]): string {
+  return verses.length ? `${title}, ${versesLabel(verses)}` : title;
+}

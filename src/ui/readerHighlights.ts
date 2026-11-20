@@ -17,7 +17,7 @@ import { bibleVerseKeys, bookVerseKeys } from "../core/highlightVerses";
 import { hitsAt, type HitEntry, type Rect } from "../core/hittest";
 import { bodyOf, rangeOf } from "../core/location";
 import { locationsOfRange } from "../core/rangeLocations";
-import { effectiveRefs } from "../core/refsindex";
+import { bibleSourceLabel, effectiveRefs } from "../core/refsindex";
 import {
   buildSectionText, isBibleNoteAnchor, locateQuote, rangeQuote, sameQuote, selectorForRange, type SectionText,
 } from "../core/sectionText";
@@ -353,11 +353,7 @@ export function attachReaderHighlights(plugin: CatenaPlugin, reader: ReaderView)
   };
 
   const sourceLabel = (verses: string[]): string => {
-    if (bible) {
-      if (!verses.length) return shortTitle;
-      const last = verses[verses.length - 1];
-      return `${shortTitle}, ${verses[0]}${verses.length > 1 ? `–${last}` : ""}`;
-    }
+    if (bible) return bibleSourceLabel(shortTitle, verses);
     const toc = view.lastLocation?.tocItem?.label?.trim();
     return toc ? `${shortTitle}, ${toc}` : shortTitle;
   };
