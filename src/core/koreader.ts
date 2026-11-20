@@ -26,7 +26,7 @@ import { bodyOf, fromXPointer, rangeOf } from "./location";
 import { parseLuaTable } from "./lua";
 import { bibleSourceLabel, effectiveRefs } from "./refsindex";
 import { buildSectionText, isBibleNoteAnchor, rangeQuote, sameQuote, selectorForRange } from "./sectionText";
-import { parseFrontmatter, type SafeWriter, type Store, type VaultIO } from "./store";
+import { HighlightNoteMoved, parseFrontmatter, type SafeWriter, type Store, type VaultIO } from "./store";
 import type { BookInfo, Location, Manifest } from "./types";
 import { sectionVerses } from "./verses";
 
@@ -466,6 +466,8 @@ export async function runKoreaderImport(deps: ImportDeps, kindleRoot: string): P
       try {
         await upsert(deps, ctx, best.a, id, report);
       } catch (e) {
+        // a moved note is the owner's choice, not a failed import: report it, keep flagging the book
+        if (e instanceof HighlightNoteMoved) { report.errors.push(e.message); continue; }
         noFlag.add(bookId);
         report.errors.push(`${best.name}: highlight ${best.a.datetime}: ${errMsg(e)}`);
       }
@@ -481,7 +483,7 @@ export async function runKoreaderImport(deps: ImportDeps, kindleRoot: string): P
         await writer.updateHighlight(path, (t) => patchFrontmatter(t, { status: "deleted_on_kindle" }));
         report.deletedFlagged++;
       } catch (e) {
-        report.errors.push(`${path}: cannot flag deleted_on_kindle (${errMsg(e)})`);
+        report.errors.push(e instanceof HighlightNoteMoved ? e.message : `${path}: cannot flag deleted_on_kindle (${errMsg(e)})`);
       }
     }
   }

@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
 import { readFileSync, readdirSync, existsSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { Store, SafeWriter, ForbiddenWrite, parseFrontmatter, type VaultIO } from "../src/core/store";
+import { Store, SafeWriter, ForbiddenWrite, HighlightNoteMoved, parseFrontmatter, storeWriteHook, type VaultIO } from "../src/core/store";
+import { FM_RE, KINDLE_RE, NOTES_RE } from "../src/core/noteStructure";
 
 const ROOT = join(__dirname, "fixtures/vault");
 
@@ -167,5 +168,30 @@ describe("SafeWriter", () => {
     expect(await w.createHighlightsBase("v1")).toBe(true);
     expect(await w.createHighlightsBase("v2")).toBe(false);
     expect(io.files.get("Highlights/All highlights.base")).toBe("v1");
+  });
+});
+
+describe("final review fixes", () => {
+  it("updateHighlight on a note moved outside Highlights/ reports it plainly", async () => {
+    const io = memIO({ "Notes/moved.md": "---\na: 1\n---\nq\n\n## Notes\n" });
+    const p = new SafeWriter(io).updateHighlight("Notes/moved.md", (t) => t.replace("a: 1", "a: 2"));
+    await expect(p).rejects.toBeInstanceOf(HighlightNoteMoved);
+    await expect(p).rejects.toBeInstanceOf(ForbiddenWrite);
+    await expect(p).rejects.toThrow("Highlight note moved outside Highlights/ — not updated: Notes/moved.md");
+    expect(io.files.get("Notes/moved.md")).toContain("a: 1");
+  });
+  it("store invalidation hook ignores Highlights/ writes, invalidates _system/** writes", () => {
+    const store = { invalidate: vi.fn() };
+    const hook = storeWriteHook(store);
+    hook("Highlights/Synth/a.md");
+    hook("Highlights/All highlights.base");
+    expect(store.invalidate).not.toHaveBeenCalled();
+    hook("_system/books/b/overrides.json");
+    expect(store.invalidate).toHaveBeenCalledWith("_system/books/b/overrides.json");
+  });
+  it("note-structure regexes come from one module", () => {
+    expect(FM_RE.exec("---\r\na: 1\r\n---\r\nbody")?.[0]).toBe("---\r\na: 1\r\n---\r\n");
+    expect(KINDLE_RE.test("x\n## Kindle note \ny")).toBe(true);
+    expect(NOTES_RE.test("x\n## Notes\ny")).toBe(true);
   });
 });

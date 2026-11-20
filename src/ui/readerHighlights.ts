@@ -17,6 +17,7 @@ import { bibleVerseKeys, bookVerseKeys } from "../core/highlightVerses";
 import { hitsAt, type HitEntry, type Rect } from "../core/hittest";
 import { bodyOf, rangeOf } from "../core/location";
 import { locationsOfRange } from "../core/rangeLocations";
+import { HighlightNoteMoved } from "../core/store";
 import { bibleSourceLabel, effectiveRefs } from "../core/refsindex";
 import {
   buildSectionText, isBibleNoteAnchor, locateQuote, rangeQuote, sameQuote, selectorForRange, type SectionText,
@@ -245,10 +246,15 @@ export function attachReaderHighlights(plugin: CatenaPlugin, reader: ReaderView)
 
   // ---- writes (all through SafeWriter) -------------------------------------------------------
 
+  const movedReported = new Set<string>();
   const setFields = async (path: string, patch: Parameters<typeof patchFrontmatter>[1]): Promise<void> => {
     try {
       await plugin.writer.updateHighlight(path, (t) => patchFrontmatter(t, patch));
     } catch (e) {
+      if (e instanceof HighlightNoteMoved) {
+        if (!movedReported.has(path)) { movedReported.add(path); new Notice(`Catena: ${e.message}`); }
+        return;
+      }
       console.error("Catena: updating highlight failed", path, e);
     }
   };

@@ -1,4 +1,5 @@
 import { noteName, BOOKS } from "./canon";
+import { FM_RE, KINDLE_RE, NOTES_RE } from "./noteStructure";
 import type { Location } from "./types";
 
 export type HLocation = Location & { cfi?: string };
@@ -182,9 +183,6 @@ export function fromFrontmatter(fm: Record<string, unknown>, id?: string): Highl
 
 // ---- Kindle section --------------------------------------------------------
 
-const FM_RE = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/;
-const KINDLE_RE = /^## Kindle note[ \t]*$/m;
-const NOTES_RE = /^## Notes[ \t]*$/m;
 
 /**
  * Rewrite only the `## Kindle note` section of a whole note. Everything from `## Notes` on is

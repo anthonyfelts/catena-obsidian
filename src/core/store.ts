@@ -2,6 +2,7 @@ import type {
   BookInfo, CitesFile, OverridesFile, RefsFile, Settings, StudyNote, StudyNotesFile,
   VerseEntry, VerseMap, XrefsFile,
 } from "./types";
+import { FM_RE, KINDLE_RE, NOTES_RE } from "./noteStructure";
 
 export interface VaultIO {
   read(path: string): Promise<string>;
@@ -23,6 +24,20 @@ export class ForbiddenWrite extends Error {
     super(`ForbiddenWrite: ${path} (${why})`);
     this.name = "ForbiddenWrite";
   }
+}
+
+/** A highlight note the owner moved out of Highlights/: never written, reported plainly. */
+export class HighlightNoteMoved extends ForbiddenWrite {
+  constructor(path: string) {
+    super(path, "moved outside Highlights/");
+    this.name = "HighlightNoteMoved";
+    this.message = `Highlight note moved outside Highlights/ — not updated: ${path}`;
+  }
+}
+
+/** SafeWriter onWrite hook: only `_system/**` files are cached by the Store; highlight writes leave it alone. */
+export function storeWriteHook(store: { invalidate(path?: string): void }): (path: string) => void {
+  return (p) => { if (p.startsWith("_system/")) store.invalidate(p); };
 }
 
 const baseName = (p: string) => p.replace(/\/+$/, "").split("/").pop() ?? p;
@@ -208,9 +223,6 @@ export function normalizeVaultPath(path: string): string {
 const OVERRIDES_RE = /^_system\/books\/[^/]+\/overrides\.json$/;
 export const ALL_HIGHLIGHTS_BASE = "Highlights/All highlights.base";
 
-const FM_RE = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/;
-const KINDLE_RE = /^## Kindle note[ \t]*$/m;
-const NOTES_RE = /^## Notes[ \t]*$/m;
 
 /** Split off frontmatter, then cut out the `## Kindle note` section (heading + body). */
 function splitMutable(text: string): { rest: string; kindleAt: number } {
@@ -254,9 +266,12 @@ export class SafeWriter {
     this.onWrite?.(p);
   }
 
-  private requireHighlightNote(path: string): string {
+  private requireHighlightNote(path: string, existing = false): string {
     const p = normalizeVaultPath(path);
-    if (!p.startsWith("Highlights/") || !p.endsWith(".md")) throw new ForbiddenWrite(path, "not a highlight note");
+    if (!p.startsWith("Highlights/") || !p.endsWith(".md")) {
+      if (existing && p.endsWith(".md")) throw new HighlightNoteMoved(p);
+      throw new ForbiddenWrite(path, "not a highlight note");
+    }
     return p;
   }
 
@@ -274,7 +289,7 @@ export class SafeWriter {
   }
 
   async updateHighlight(path: string, fn: (oldText: string) => string): Promise<void> {
-    const p = this.requireHighlightNote(path);
+    const p = this.requireHighlightNote(path, true);
     await this.io.process(p, (old) => {
       const next = fn(old);
       assertOnlyMutableChanged(path, old, next);

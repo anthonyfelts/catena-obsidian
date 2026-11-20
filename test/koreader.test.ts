@@ -290,6 +290,24 @@ describe("runKoreaderImport", () => {
     expect(s.io.files.get(p2)).toBe(before);
   });
 
+  it("a highlight note the owner moved outside Highlights/ is reported, not updated", async () => {
+    const s = await setup();
+    s.kindle.put(SDR, sidecar([A1, A2]));
+    await runKoreaderImport(s.deps(), ROOT);
+    s.reindex();
+    const [path, text] = notes(s.io).find(([, t]) => t.includes("\n> beta gamma\n"))!;
+    const moved = `Study/${path.split("/").pop()}`; // the id comes from the file name
+    s.io.files.delete(path);
+    s.io.files.set(moved, text);
+    s.index.rename(path, moved);
+    s.kindle.put(SDR, sidecar([{ ...A1, note: "edited", color: "blue" }]), 2000);
+    const r = await runKoreaderImport(s.deps(), ROOT);
+    expect(r.errors).toEqual([`Highlight note moved outside Highlights/ — not updated: ${moved}`]);
+    expect(s.io.files.get(moved)).toBe(text);
+    // the other highlight (gone from the Kindle) is still flagged: a moved note is not an import failure
+    expect(r.deletedFlagged).toBe(1);
+  });
+
   it("unmatched book: listed, nothing created", async () => {
     const s = await setup(epub({ ch1: xhtml("<p>Different content.</p>") }));
     s.kindle.put(SDR, sidecar([A1]));
