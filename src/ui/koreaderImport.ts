@@ -109,6 +109,7 @@ export class KoreaderReportModal extends Modal {
     };
     list("Books not matched (not imported in the vault, or a different edition)", r.unmatched);
     list("Errors", r.errors);
+    list("Warnings", r.warnings);
   }
 
   onClose(): void {

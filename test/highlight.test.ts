@@ -225,3 +225,15 @@ describe("patchFrontmatter koreader", () => {
     expect(fmOf(patchFrontmatter(plain, { koreader: h.koreader })).koreader).toEqual(h.koreader);
   });
 });
+
+describe("koreader raw colour", () => {
+  it("renders, patches and reads koreader.color", () => {
+    const h = { ...base(), origin: "koreader" as const, koreader: { datetime: "d", pos0: "p0", pos1: "p1", color: "olive" } };
+    const note = renderNote(h, "[x](y)");
+    expect(note).toContain('  pos1: "p1"\n  color: "olive"\n');
+    expect(fromFrontmatter(fmOf(note), "kr-1")!.koreader).toEqual(h.koreader);
+    expect(fromFrontmatter(fmOf(patchFrontmatter(note, { koreader: { ...h.koreader, color: "" } })), "kr-1")!.koreader!.color).toBe("");
+    const old = renderNote({ ...h, koreader: { datetime: "d", pos0: "p0", pos1: "p1" } }, "[x](y)");
+    expect(fromFrontmatter(fmOf(old), "kr-1")!.koreader!.color).toBeUndefined();
+  });
+});

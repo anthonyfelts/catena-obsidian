@@ -17,7 +17,8 @@ export type Highlight = {
   created: string;
   /** Verse keys, "<Book> C:V" with canonical book names. */
   verses: string[];
-  koreader?: { datetime: string; pos0: string; pos1: string };
+  /** `color`: the raw KOReader colour at the last import ("" when KOReader had none); absent on notes imported before it was recorded. */
+  koreader?: { datetime: string; pos0: string; pos1: string; color?: string };
   status: "ok" | "orphaned" | "deleted_on_kindle";
   kindleNote?: string;
 };
@@ -91,7 +92,9 @@ function verseKeyFromLink(link: string): string | null {
 }
 
 function renderKoreader(k: NonNullable<Highlight["koreader"]>): string[] {
-  return ["koreader:", `  datetime: ${q(k.datetime)}`, `  pos0: ${q(k.pos0)}`, `  pos1: ${q(k.pos1)}`];
+  const out = ["koreader:", `  datetime: ${q(k.datetime)}`, `  pos0: ${q(k.pos0)}`, `  pos1: ${q(k.pos1)}`];
+  if (k.color !== undefined) out.push(`  color: ${q(k.color)}`);
+  return out;
 }
 
 function renderFrontmatter(h: Highlight): string {
@@ -167,8 +170,12 @@ export function fromFrontmatter(fm: Record<string, unknown>, id?: string): Highl
     color: str(fm.color) ?? "yellow", origin, created: str(fm.created) ?? "", verses, status,
   };
   if (isObj(fm.koreader)) {
-    const { datetime, pos0, pos1 } = fm.koreader;
-    if (typeof datetime === "string" && typeof pos0 === "string" && typeof pos1 === "string") h.koreader = { datetime, pos0, pos1 };
+    const { datetime, pos0, pos1, color } = fm.koreader;
+    if (typeof datetime === "string" && typeof pos0 === "string" && typeof pos1 === "string") {
+      h.koreader = { datetime, pos0, pos1 };
+      if (typeof color === "string") h.koreader.color = color;
+      else if (color === null) h.koreader.color = "";
+    }
   }
   return h;
 }

@@ -24,7 +24,7 @@ describe("annotationsFrom", () => {
     const anns = annotationsFrom(parseLuaTable(fixture("v2026.lua")));
     expect(anns).toHaveLength(2);
     expect(anns[0]).toEqual({
-      datetime: "2026-11-16 14:02:03",
+      datetime: "2026-11-16 14:02:03", updated: "2026-11-16 14:05:00",
       pos0: "/body/DocFragment[14]/body/div/p[23]/text().120",
       pos1: "/body/DocFragment[14]/body/div/p[23]/text().180",
       text: "a synthetic highlighted phrase",
@@ -106,7 +106,7 @@ function epub(opts: { title?: string; ch1?: string } = {}): Uint8Array {
 
 const ab = (u: Uint8Array) => u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer;
 
-type Ann = { datetime: string; pos0: string; pos1: string; text: string; note?: string; color?: string };
+type Ann = { datetime: string; pos0: string; pos1: string; text: string; note?: string; color?: string; datetime_updated?: string };
 const luaStr = (s: string) => JSON.stringify(s); // ASCII-only test strings: JSON escapes are valid Lua here
 function sidecar(anns: Ann[]): string {
   const items = anns.map((a, i) => `        [${i + 1}] = {\n` +
@@ -125,6 +125,7 @@ const SDR = `${BOOK_DIR}/Synthetic.sdr/metadata.epub.lua`;
 class MemKindle implements KindleFS {
   files = new Map<string, { data: Uint8Array; mtimeMs: number }>();
   links = new Set<string>();
+  failDirs = new Set<string>();
   reads: string[] = [];
   onRead?: (path: string) => void;
   put(path: string, data: Uint8Array | string, mtimeMs = 1000): void {
@@ -139,6 +140,7 @@ class MemKindle implements KindleFS {
     return this.isDir(p) ? { isFile: false, isDirectory: true, size: 0, mtimeMs: 0 } : null;
   }
   async readdir(p: string): Promise<KindleDirent[]> {
+    if (this.failDirs.has(p)) throw new Error("EACCES " + p);
     if (!this.isDir(p)) throw new Error("ENOENT " + p);
     const names = new Map<string, KindleDirent>();
     for (const k of [...this.files.keys(), ...this.links]) {
@@ -167,6 +169,7 @@ function memVault(bookEpub: Uint8Array) {
   files.set("_system/settings.json", JSON.stringify({ default_translation: "x", translations: {} }));
   files.set("Books/Synth.md", '---\ntype: book\nbook_id: synth-book\ntitle: "Synthetic"\n---\n# Synth\n');
   bins.set("_system/epubs/synth-book.epub", bookEpub);
+  files.set("_system/books/synth-book/refs.json", JSON.stringify({ book_id: "synth-book", refs: [] }));
   const io = {
     files, bins,
     read: vi.fn(async (p: string) => { if (!files.has(p)) throw new Error("ENOENT " + p); return files.get(p)!; }),
@@ -218,7 +221,7 @@ describe("runKoreaderImport", () => {
     const s = await setup();
     s.kindle.put(SDR, sidecar([A1, A2]));
     const r = await runKoreaderImport(s.deps(), ROOT);
-    expect(r).toMatchObject({ sidecars: 1, matched: 1, created: 2, updated: 0, deletedFlagged: 0, unmatched: [], errors: [], quoteFallback: 0 });
+    expect(r).toMatchObject({ sidecars: 1, matched: 1, created: 2, updated: 0, deletedFlagged: 0, unmatched: [], errors: [], quoteFallback: 0, warnings: [] });
     const ns = notes(s.io);
     expect(ns).toHaveLength(2);
     expect(ns.every(([p]) => /^Highlights\/Synth\/kr-[0-9a-f]{12}\.md$/.test(p))).toBe(true);
@@ -374,6 +377,122 @@ describe("runKoreaderImport", () => {
     await runKoreaderImport(s.deps(), ROOT);
     for (const c of [...s.io.write.mock.calls, ...s.io.process.mock.calls]) expect(c[0]).toMatch(/^Highlights\//);
     for (const [k, v] of s.kindle.files) expect(v.data).toEqual(before.get(k));
+  });
+});
+
+describe("runKoreaderImport (fix round 1)", () => {
+  const CENTRAL = `${ROOT}/koreader/docsettings/mnt/us/documents/Library/Synthetic Author/Synthetic.sdr/metadata.epub.lua`;
+  const kindleNoteOf = (t: string) => /\n## Kindle note\n([\s\S]*?)\n## Notes/.exec(t)![1];
+
+  it("duplicate identities across sidecars settle on the newest edit, stable on re-import", async () => {
+    const s = await setup();
+    s.kindle.put(SDR, sidecar([{ ...A1, note: "old .sdr note", datetime_updated: "2026-11-16 15:00:00" }]));
+    s.kindle.put(CENTRAL, sidecar([{ ...A1, note: "newer docsettings note", datetime_updated: "2026-11-17 09:00:00" }]));
+    const r = await runKoreaderImport(s.deps(), ROOT);
+    expect(r).toMatchObject({ sidecars: 2, matched: 2, created: 1, updated: 0, errors: [] });
+    expect(r.warnings).toHaveLength(1);
+    expect(r.warnings[0]).toMatch(/appears in 2 sidecars .* using koreader\/docsettings\//);
+    const [path] = notes(s.io)[0];
+    expect(kindleNoteOf(s.io.files.get(path)!)).toBe("newer docsettings note\n");
+    s.reindex();
+    const again = await runKoreaderImport(s.deps(), ROOT);
+    expect(again).toMatchObject({ created: 0, updated: 0, errors: [] });
+    expect(kindleNoteOf(s.io.files.get(path)!)).toBe("newer docsettings note\n");
+  });
+
+  it("equal edit times: the book's .sdr wins over docsettings", async () => {
+    const s = await setup();
+    s.kindle.put(CENTRAL, sidecar([{ ...A1, note: "stale docsettings" }]));
+    s.kindle.put(SDR, sidecar([{ ...A1, note: "from .sdr" }]));
+    await runKoreaderImport(s.deps(), ROOT);
+    expect(kindleNoteOf(notes(s.io)[0][1])).toBe("from .sdr\n");
+    s.reindex();
+    expect(await runKoreaderImport(s.deps(), ROOT)).toMatchObject({ created: 0, updated: 0 });
+  });
+
+  it("keeps a colour picked in Obsidian while the Kindle colour is unchanged; follows a Kindle colour change", async () => {
+    const s = await setup();
+    s.kindle.put(SDR, sidecar([A1]));
+    await runKoreaderImport(s.deps(), ROOT);
+    const [path, t0] = notes(s.io)[0];
+    expect(t0).toContain('koreader:\n  datetime: "2026-11-16 14:02:03"\n  pos0: "/body/DocFragment[1]/body/div/p[1]/text().6"\n  pos1: "/body/DocFragment[1]/body/div/p[1]/text().16"\n  color: "red"\n');
+    s.io.files.set(path, t0.replace('color: "pink"', "color: green"));
+    s.reindex();
+    s.kindle.put(SDR, sidecar([{ ...A1, note: "edited" }]), 2000);
+    const r = await runKoreaderImport(s.deps(), ROOT);
+    expect(r).toMatchObject({ updated: 1, errors: [] });
+    expect(s.io.files.get(path)).toContain("color: green\n");
+    s.kindle.put(SDR, sidecar([{ ...A1, note: "edited", color: "cyan" }]), 3000);
+    await runKoreaderImport(s.deps(), ROOT);
+    const t2 = s.io.files.get(path)!;
+    expect(t2).toContain('color: "blue"\n');
+    expect(t2).toContain('  color: "cyan"\n');
+    expect(s.io.files.get(path)!.match(/^color:/gm)).toHaveLength(1);
+  });
+
+  it("notes imported before the raw colour was recorded keep their colour; the field is recorded", async () => {
+    const s = await setup();
+    s.kindle.put(SDR, sidecar([A1]));
+    await runKoreaderImport(s.deps(), ROOT);
+    const [path, t0] = notes(s.io)[0];
+    s.io.files.set(path, t0.replace('  color: "red"\n', ""));
+    s.reindex();
+    s.kindle.put(SDR, sidecar([{ ...A1, color: "blue" }]), 2000);
+    expect(await runKoreaderImport(s.deps(), ROOT)).toMatchObject({ updated: 1, errors: [] });
+    const t1 = s.io.files.get(path)!;
+    expect(t1).toContain('color: "pink"\n');
+    expect(t1).toContain('  color: "blue"\n');
+  });
+
+  it("reports 'Kindle note not written' only for a non-empty Kindle note", async () => {
+    const s = await setup();
+    s.kindle.put(SDR, sidecar([{ ...A1, note: undefined as unknown as string }].map(({ note: _n, ...a }) => a)));
+    await runKoreaderImport(s.deps(), ROOT);
+    const [path, t0] = notes(s.io)[0];
+    s.io.files.set(path, t0.replace("## Kindle note\n\n## Notes\n", "owner text without sections"));
+    s.reindex();
+    expect((await runKoreaderImport(s.deps(), ROOT)).errors).toEqual([]);
+    s.kindle.put(SDR, sidecar([{ ...A1, note: "now a note" }]), 2000);
+    const r = await runKoreaderImport(s.deps(), ROOT);
+    expect(r.errors).toEqual([`Kindle note not written: note has no ## Notes section (${path})`]);
+    expect(s.io.files.get(path)!.endsWith("owner text without sections")).toBe(true);
+  });
+
+  it("an unreadable documents folder is an error", async () => {
+    const s = await setup();
+    s.kindle.put(SDR, sidecar([A1]));
+    s.kindle.failDirs.add(`${ROOT}/documents`);
+    const r = await runKoreaderImport(s.deps(), ROOT);
+    expect(r.errors).toHaveLength(1);
+    expect(r.errors[0]).toMatch(/^\/Volumes\/Kindle\/documents: cannot list folder \(EACCES/);
+  });
+
+  it("a verse lookup failure is a warning", async () => {
+    const s = await setup();
+    s.io.files.delete("_system/books/synth-book/refs.json");
+    s.kindle.put(SDR, sidecar([A1]));
+    const r = await runKoreaderImport(s.deps(), ROOT);
+    expect(r).toMatchObject({ created: 1, errors: [] });
+    expect(r.warnings).toHaveLength(1);
+    expect(r.warnings[0]).toMatch(/^synth-book: references not available/);
+  });
+
+  it("does not mass-flag when a sidecar's highlight entries cannot be mapped", async () => {
+    const s = await setup();
+    s.kindle.put(SDR, sidecar([A1, A2]));
+    await runKoreaderImport(s.deps(), ROOT);
+    s.reindex();
+    const future = '-- we can read Lua syntax here!\nreturn {\n    ["annotations"] = {\n' +
+      '        [1] = { ["datetime"] = "2026-11-16 14:02:03", ["drawer"] = "lighten", ["pos0"] = { ["x"] = 1 }, ["pos1"] = { ["x"] = 2 }, ["text"] = "beta gamma" },\n' +
+      '        [2] = { ["datetime"] = "2026-11-18 10:00:00", ["page"] = "/body/DocFragment[1]/body/div/p[1].0", ["text"] = "a bookmark" },\n    },\n}\n';
+    s.kindle.put(SDR, future, 2000);
+    const r = await runKoreaderImport(s.deps(), ROOT);
+    expect(r.deletedFlagged).toBe(0);
+    expect(r.errors).toHaveLength(1);
+    expect(r.errors[0]).toMatch(/none of its 1 highlight entries could be read/);
+    // a sidecar with only bookmarks is a legitimate "no highlights": notes are flagged
+    s.kindle.put(SDR, '-- x\nreturn {\n    ["annotations"] = {\n        [1] = { ["datetime"] = "d", ["page"] = "p", ["text"] = "b" },\n    },\n}\n', 3000);
+    expect(await runKoreaderImport(s.deps(), ROOT)).toMatchObject({ deletedFlagged: 2, errors: [] });
   });
 });
 
