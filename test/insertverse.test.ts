@@ -58,4 +58,19 @@ describe("insertionText", () => {
   it("mid-line", () => expect(insertionText("abc ", "def", c)).toBe(`\n\n${c}\n\n`));
   it("end of line", () => expect(insertionText("abc", "", c)).toBe(`\n\n${c}\n`));
   it("selection with text after it", () => expect(insertionText("see ", " more", c)).toBe(`\n\n${c}\n\n`));
+  it("column 0 right after a callout: blank line so the callouts stay separate", () =>
+    expect(insertionText("", "", c, "> y")).toBe(`\n${c}\n`));
+  it("column 0 after an indented blockquote line", () =>
+    expect(insertionText("", "text", c, "  > quote")).toBe(`\n${c}\n\n`));
+  it("column 0 after a plain line or a blank line: no extra blank line", () => {
+    expect(insertionText("", "", c, "plain")).toBe(`${c}\n`);
+    expect(insertionText("", "", c, "")).toBe(`${c}\n`);
+  });
+  it("twice in a row yields two separate callouts", () => {
+    const first = insertionText("", "", c, "");
+    const doc = first; // cursor now on the empty last line
+    const lines = doc.split("\n");
+    const second = insertionText("", "", c, lines[lines.length - 2]);
+    expect(doc + second).toBe(`${c}\n\n${c}\n`);
+  });
 });

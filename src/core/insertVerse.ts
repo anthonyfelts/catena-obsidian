@@ -30,10 +30,11 @@ export function formatVerseInsert(target: Target, map: VerseMap, label: string, 
 /**
  * Text to insert for a callout. `before`: line text before the cursor/selection start; `after`: line text after the
  * selection end. The callout always sits on its own line(s); text after it becomes a separate paragraph so Markdown
- * does not treat it as a lazy continuation of the callout.
+ * does not treat it as a lazy continuation of the callout. `prevLine`: the line above the cursor's line.
  */
-export function insertionText(before: string, after: string, callout: string): string {
-  const head = before.length ? "\n\n" : "";
+export function insertionText(before: string, after: string, callout: string, prevLine = ""): string {
+  // At column 0 right below a blockquote/callout line, a blank line keeps the new callout from merging into it.
+  const head = before.length ? "\n\n" : /^\s*>/.test(prevLine) ? "\n" : "";
   const tail = after.length ? "\n\n" : "\n";
   return head + callout + tail;
 }

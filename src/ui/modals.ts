@@ -122,7 +122,8 @@ export class InsertVerseModal extends Modal {
       const to = this.editor.getCursor("to");
       const before = this.editor.getLine(from.line).slice(0, from.ch);
       const after = this.editor.getLine(to.line).slice(to.ch);
-      this.editor.replaceSelection(insertionText(before, after, text));
+      const prev = from.line > 0 ? this.editor.getLine(from.line - 1) : "";
+      this.editor.replaceSelection(insertionText(before, after, text, prev));
     } catch (e) {
       console.error("Catena insert verse:", e);
       new Notice(`Catena: could not insert verse (${(e as Error).message}).`);
