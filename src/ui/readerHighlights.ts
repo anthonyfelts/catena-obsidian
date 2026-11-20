@@ -518,7 +518,8 @@ export function attachReaderHighlights(plugin: CatenaPlugin, reader: ReaderView)
   function wire(doc: Document): void {
     if (wired.has(doc)) return;
     wired.add(doc);
-    const index = () => [...docs].find(([, d]) => d === doc)?.[0] ?? -1;
+    const index = () =>
+      view.renderer?.getContents?.().find((c) => c.doc === doc)?.index ?? [...docs].find(([, d]) => d === doc)?.[0] ?? -1;
     // Capture phase on the document, before readerRefs and foliate's own click handler.
     // Real links (incl. footnote markers) always pass through; in Bibles the click goes on to the
     // verse menu, which lists the highlights at the point (bibleNav asks highlightsAt).
@@ -589,6 +590,7 @@ export function attachReaderHighlights(plugin: CatenaPlugin, reader: ReaderView)
       view.removeEventListener("draw-annotation", onDraw);
       view.removeEventListener("relocate", markDirty);
       view.removeEventListener("create-overlay", onOverlay);
+      docs.clear();
     },
   };
 }

@@ -341,10 +341,11 @@ export function attachReaderRefs(plugin: CatenaPlugin, reader: ReaderView, opts:
     if (doc) void decorate(index, doc).catch(console.error);
   };
   view.addEventListener("create-overlay", onOverlay);
-  reader.registerEvent(plugin.app.workspace.on("css-change", () => {
+  // Not reader.registerEvent: the reader outlives this layer (one layer per opened book).
+  const cssRef = plugin.app.workspace.on("css-change", () => {
     color = readAccent();
     void redecorateAll().catch(console.error);
-  }));
+  });
 
   const entries = (doc: Document): HitEntry[] => {
     const st = sections.get(doc);
@@ -359,6 +360,8 @@ export function attachReaderRefs(plugin: CatenaPlugin, reader: ReaderView, opts:
     view.removeEventListener("relocate", onRelocate);
     view.removeEventListener("show-annotation", onShow);
     view.removeEventListener("create-overlay", onOverlay);
+    plugin.app.workspace.offref(cssRef);
+    docs.clear();
     closePopover();
   };
   return { dispose, entries };
