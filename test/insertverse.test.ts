@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseTyped } from "../src/core/canon";
-import { formatVerseInsert } from "../src/core/insertVerse";
+import { formatVerseInsert, insertionText } from "../src/core/insertVerse";
 import type { Location, VerseMap } from "../src/core/types";
 
 const loc: Location = { spine: 1, href: "s.xhtml", path: "/p", text: 1, offset: 0 };
@@ -41,4 +41,21 @@ describe("formatVerseInsert", () => {
     expect(formatVerseInsert(t("Ps 23"), m, "ESV 2007", "Psalm 23")).toBe(
       "> [!bible] [[Psalm 23#^v1|Psalm 23:1]] (ESV 2007)\n> The LORD.");
   });
+});
+
+describe("whitespace normalization", () => {
+  it("keeps the callout to one text line", () => {
+    const m = mkMap("Romans", { 8: { 28: "All  things\n work.  " } });
+    expect(formatVerseInsert(t("Rom 8:28"), m, "NKJV", "Romans 8")).toBe(
+      "> [!bible] [[Romans 8#^v28|Romans 8:28]] (NKJV)\n> All things work.");
+  });
+});
+
+describe("insertionText", () => {
+  const c = "> [!bible] x\n> y";
+  it("empty line", () => expect(insertionText("", "", c)).toBe(`${c}\n`));
+  it("column 0 of a non-empty line", () => expect(insertionText("", "text", c)).toBe(`${c}\n\n`));
+  it("mid-line", () => expect(insertionText("abc ", "def", c)).toBe(`\n\n${c}\n\n`));
+  it("end of line", () => expect(insertionText("abc", "", c)).toBe(`\n\n${c}\n`));
+  it("selection with text after it", () => expect(insertionText("see ", " more", c)).toBe(`\n\n${c}\n\n`));
 });

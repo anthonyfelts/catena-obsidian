@@ -1,7 +1,7 @@
 import { App, Editor, FuzzySuggestModal, MarkdownFileInfo, MarkdownView, Modal, Notice } from "obsidian";
 import type CatenaPlugin from "../main";
 import { noteName, parseTyped } from "../core/canon";
-import { formatVerseInsert } from "../core/insertVerse";
+import { formatVerseInsert, insertionText } from "../core/insertVerse";
 import { parseVerseKey, versesInRange } from "../core/verses";
 import type { Highlight } from "../core/highlight";
 import type { BookInfo } from "../core/types";
@@ -118,8 +118,11 @@ export class InsertVerseModal extends Modal {
         return;
       }
       this.close();
-      const atLineStart = this.editor.getCursor("from").ch === 0;
-      this.editor.replaceSelection(`${atLineStart ? "" : "\n"}${text}\n`);
+      const from = this.editor.getCursor("from");
+      const to = this.editor.getCursor("to");
+      const before = this.editor.getLine(from.line).slice(0, from.ch);
+      const after = this.editor.getLine(to.line).slice(to.ch);
+      this.editor.replaceSelection(insertionText(before, after, text));
     } catch (e) {
       console.error("Catena insert verse:", e);
       new Notice(`Catena: could not insert verse (${(e as Error).message}).`);

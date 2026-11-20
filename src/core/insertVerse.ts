@@ -22,7 +22,18 @@ export function formatVerseInsert(target: Target, map: VerseMap, label: string, 
   if (!first) return null;
   const texts = keys.map((k) => {
     const v = parseVerseKey(k)!;
-    return map.books[v.book]?.[String(v.chapter)]?.[String(v.verse)]?.text ?? "";
+    return (map.books[v.book]?.[String(v.chapter)]?.[String(v.verse)]?.text ?? "").replace(/\s+/g, " ").trim();
   });
   return `> [!bible] [[${noteName}#^v${first.verse}|${displayRef(target)}]] (${label})\n> ${texts.join(" ")}`;
+}
+
+/**
+ * Text to insert for a callout. `before`: line text before the cursor/selection start; `after`: line text after the
+ * selection end. The callout always sits on its own line(s); text after it becomes a separate paragraph so Markdown
+ * does not treat it as a lazy continuation of the callout.
+ */
+export function insertionText(before: string, after: string, callout: string): string {
+  const head = before.length ? "\n\n" : "";
+  const tail = after.length ? "\n\n" : "\n";
+  return head + callout + tail;
 }
