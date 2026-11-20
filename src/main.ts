@@ -12,6 +12,7 @@ import { revealVersePanel, studyCursorExtension, VersePanel, VIEW_TYPE_VERSE_PAN
 import { OpenBookModal, OrphanedHighlightsModal, openInsertVerse } from "./ui/modals";
 import type { FingerprintCache } from "./core/koreader";
 import { importKoreader } from "./ui/koreaderImport";
+import { ensureHighlightsBase, runVerify } from "./ui/verifyCommand";
 
 type PluginData = Partial<CatenaSettings> & { positions?: Record<string, string>; kindleFingerprints?: FingerprintCache };
 
@@ -110,6 +111,15 @@ export default class CatenaPlugin extends Plugin {
     });
 
     this.addCommand({
+      id: "verify",
+      name: "Verify sources",
+      callback: () => void runVerify(this).catch((e) => {
+        console.error(e);
+        new Notice(`Catena: verify failed (${(e as Error).message}).`);
+      }),
+    });
+
+    this.addCommand({
       id: "go-to-verse",
       name: "Go to verse…",
       callback: () => void openGoToVerse(this).catch(console.error),
@@ -131,6 +141,13 @@ export default class CatenaPlugin extends Plugin {
     });
 
     this.app.workspace.onLayoutReady(() => {
+      // "All highlights" Bases view: created (if absent) once a Highlights folder exists at start-up
+      // or when the first highlight note is created; never in a vault without highlights.
+      const baseOnce = () => void ensureHighlightsBase(this).catch(console.error);
+      if (this.app.vault.getFolderByPath("Highlights")) baseOnce();
+      this.registerEvent(this.app.vault.on("create", (f) => {
+        if (f instanceof TFile && f.extension === "md" && f.path.startsWith("Highlights/")) baseOnce();
+      }));
       const touch = (file: TAbstractFile, oldPath?: string) => {
         for (const p of [file.path, oldPath]) {
           if (p && (p.startsWith("_system/") || p.startsWith("Books/"))) this.store.invalidate(p);

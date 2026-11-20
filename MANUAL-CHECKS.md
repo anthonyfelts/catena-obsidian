@@ -51,3 +51,7 @@
 ## Task 12
 - in a scratch note insert "Rom 8:28-29" (NASB 2020) and "John 1:1" (ESV 2007); hover the link shows the study page verse.
 - Also (implementation-specific): the callout starts on its own line and ends with a newline (mid-line cursor gets a leading blank line); a selection is replaced; an unknown reference or a verse absent from the chosen translation shows a Notice and inserts nothing; running *Catena: Insert verse* in a study page, a book note or a `_system/` file shows a Notice and does not edit it.
+
+## Task 13
+- run *Catena: Verify sources* on the real vault -> modal matches the CLI output (7 sources, 7 copies, 1189 regions; ESV source-metadata note; All sources verified); *Copy report* puts the text on the clipboard; `Highlights/All highlights.base` shows the highlights made in Tasks 8/11.
+- Also (implementation-specific): in a vault without a `Highlights` folder no `.base` is created at start-up; creating the first highlight (or restarting once the folder exists) creates it, and an existing/edited `.base` is never overwritten; Settings shows 5 colour pickers, a font-size box that flags values outside 50-300 and does not save them, and values persist after restart; on mobile Verify skips sources with a note.

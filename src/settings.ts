@@ -1,5 +1,6 @@
 import { App, PluginSettingTab, Setting } from "obsidian";
 import type CatenaPlugin from "./main";
+import { parseFontSize } from "./core/fontSize";
 
 export type HighlightColor = "yellow" | "green" | "blue" | "pink" | "purple";
 
@@ -72,17 +73,28 @@ export class CatenaSettingTab extends PluginSettingTab {
         }),
       );
 
-    new Setting(containerEl)
-      .setName("Reader font size (%)")
-      .addText((t) =>
-        t.setValue(String(s.readerFontSize)).onChange(async (v) => {
-          const n = Number(v);
-          if (Number.isFinite(n) && n >= 50 && n <= 300) {
-            s.readerFontSize = n;
-            await this.plugin.saveSettings();
-          }
+    const colors = new Setting(containerEl).setName("Highlight colours").setDesc("Colour of each highlight swatch.");
+    for (const c of Object.keys(DEFAULT_SETTINGS.colors) as HighlightColor[]) {
+      colors.addColorPicker((p) =>
+        p.setValue(s.colors[c]).onChange(async (v) => {
+          s.colors[c] = v;
+          await this.plugin.saveSettings();
         }),
       );
+    }
+
+    const fontSetting = new Setting(containerEl).setName("Reader font size (%)").setDesc("A number from 50 to 300.");
+    const feedback = fontSetting.descEl.createDiv({ cls: "mod-warning" });
+    fontSetting.addText((t) =>
+      t.setValue(String(s.readerFontSize)).onChange(async (v) => {
+        const n = parseFontSize(v);
+        t.inputEl.toggleClass("mod-invalid", n === null);
+        feedback.setText(n === null ? "Enter a number between 50 and 300." : "");
+        if (n === null) return;
+        s.readerFontSize = n;
+        await this.plugin.saveSettings();
+      }),
+    );
 
     new Setting(containerEl)
       .setName("Reader flow")
