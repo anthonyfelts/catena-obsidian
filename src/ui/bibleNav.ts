@@ -42,6 +42,17 @@ export async function openVerse(plugin: CatenaPlugin, key: string, translationId
   return openReader(plugin, id, { verse: verseKey(v.book, v.chapter, v.verse) });
 }
 
+/** Open a study page at a verse anchor; never creates a note (Notice when the page is missing). */
+export async function openStudyPage(app: App, book: string, chapter: number, verse: number, sourcePath = ""): Promise<boolean> {
+  const name = noteName(book, chapter);
+  if (!app.metadataCache.getFirstLinkpathDest(name, sourcePath)) {
+    new Notice(`Catena: no study page "${name}" yet.`);
+    return false;
+  }
+  await app.workspace.openLinkText(`${name}#^v${verse}`, sourcePath, false);
+  return true;
+}
+
 export class GoToVerseModal extends Modal {
   private input!: HTMLInputElement;
   private select!: HTMLSelectElement;
@@ -163,7 +174,7 @@ export function showVerseMenu(ctx: VerseMenuContext, pos: { x: number; y: number
     });
   menu.addItem((item) =>
     item.setTitle("Open study page").setIcon("file-text").onClick(() => {
-      void ctx.plugin.app.workspace.openLinkText(`${noteName(ctx.book, ctx.chapter)}#^v${ctx.verse}`, "");
+      void openStudyPage(ctx.plugin.app, ctx.book, ctx.chapter, ctx.verse).catch(console.error);
     }));
   for (const hl of ctx.highlights ?? []) {
     menu.addItem((item) =>

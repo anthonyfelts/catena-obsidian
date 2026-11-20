@@ -35,6 +35,14 @@ describe("effectiveRefs", () => {
   it("returns refs unchanged without overrides", () => {
     expect(effectiveRefs([a, b, c], [])).toEqual([a, b, c]);
   });
+  it("raw refs with two identical labels in one block: one remove override drops exactly one", () => {
+    const x1 = mk("1:/p[1]:1:3", "22:7", tgt("Revelation", 22, 7), "default");
+    const x2 = mk("1:/p[1]:1:20", "22:7", tgt("Revelation", 22, 7), "default");
+    const ov: Override[] = [{ ref_id: x2.id, label: "22:7", action: "remove", target: null }];
+    expect(effectiveRefs([x1, x2, c], ov).map((r) => r.id)).toEqual([x1.id, c.id]);
+    const cites: CitesFile = { "Revelation 22:7": [x1.id, x2.id] };
+    expect(citationsFor("Revelation 22:7", [{ bookId: "b", cites, refs: [x1, x2], overrides: ov }]).map((h) => h.ref.id)).toEqual([x1.id]);
+  });
   it("removes by ref_id", () => {
     const ov: Override[] = [{ ref_id: b.id, label: b.label, action: "remove", target: null }];
     expect(effectiveRefs([a, b, c], ov).map((r) => r.id)).toEqual([a.id, c.id]);

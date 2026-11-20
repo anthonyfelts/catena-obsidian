@@ -1,5 +1,5 @@
 /** Right-sidebar verse panel: follows the reader or study page and shows what the vault knows about the current verse. */
-import { debounce, editorInfoField, ItemView, MarkdownView, Notice, TFile, WorkspaceLeaf } from "obsidian";
+import { debounce, editorInfoField, ItemView, MarkdownView, TFile, WorkspaceLeaf } from "obsidian";
 import { EditorView } from "@codemirror/view";
 import type CatenaPlugin from "../main";
 import { noteName } from "../core/canon";
@@ -8,6 +8,7 @@ import { effectiveRefs, isGuessed } from "../core/refsindex";
 import type { Ref } from "../core/types";
 import { refsInSpine, verseAtLine } from "../core/versePanel";
 import { parseVerseKey, sectionVerses, verseAtPoint, verseKey } from "../core/verses";
+import { openStudyPage } from "./bibleNav";
 import { ReaderView } from "./ReaderView";
 import { pageData, renderCites, renderHighlights, renderNotes, renderXrefs } from "./verseSections";
 
@@ -189,12 +190,10 @@ export class VersePanel extends ItemView {
         this.setVerse(verseKey(t.book, t.chapter, t.verse));
       };
       if (isGuessed(r)) row.createSpan({ text: " ?", cls: "catena-sp-guess", attr: { title: "Guessed reference (no explicit book name)" } });
-      const page = noteName(t.book, t.chapter);
       const go = row.createEl("a", { text: " · study page", cls: "catena-sp-xref", attr: { href: "#" } });
       go.onclick = (e) => {
-        e.preventDefault(); // existence guard: never create notes from a click
-        if (!this.app.metadataCache.getFirstLinkpathDest(page, "")) { new Notice(`Catena: no study page "${page}" yet.`); return; }
-        void this.app.workspace.openLinkText(`${page}#^v${t.verse}`, "", false);
+        e.preventDefault(); // openStudyPage never creates notes from a click
+        void openStudyPage(this.app, t.book, t.chapter, t.verse).catch(console.error);
       };
     }
   }

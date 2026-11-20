@@ -1,12 +1,12 @@
 /** Scripture reference links inside book sections: decoration, click, hover, and corrections. */
 import { App, Menu, Modal, Notice } from "obsidian";
 import type CatenaPlugin from "../main";
-import { noteName, parseTyped } from "../core/canon";
+import { parseTyped } from "../core/canon";
 import { hitTest, type HitEntry, type Rect } from "../core/hittest";
 import { effectiveRefs, isGuessed, matchOverrides, targetLabel } from "../core/refsindex";
 import type { Override, Ref, Target } from "../core/types";
 import { verseKey } from "../core/verses";
-import { openVerse } from "./bibleNav";
+import { openStudyPage, openVerse } from "./bibleNav";
 import type { ReaderView } from "./ReaderView";
 import { annotateSection, clearAnnotations, drawerFor, readAccent, stateOf, type CatenaAnnotation, type RefItem } from "./refAnnotations";
 
@@ -55,12 +55,7 @@ export async function openRefTarget(plugin: CatenaPlugin, ref: Ref): Promise<voi
     await openVerse(plugin, verseKey(t.book, t.chapter, t.verse));
     return;
   }
-  const name = noteName(t.book, t.chapter);
-  if (!plugin.app.metadataCache.getFirstLinkpathDest(name, "")) {
-    new Notice(`Catena: no study page "${name}" yet.`);
-    return;
-  }
-  await plugin.app.workspace.openLinkText(`${name}#^v${t.verse}`, "", false);
+  await openStudyPage(plugin.app, t.book, t.chapter, t.verse);
 }
 
 /** Text of the target verse(s) in the default translation. */
