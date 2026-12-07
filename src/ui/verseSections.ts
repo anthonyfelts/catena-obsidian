@@ -28,7 +28,7 @@ export function pageData(plugin: CatenaPlugin, book: string, chapter: number): P
   if (hit && hit.version === store.version) return hit.data;
   const data = (async (): Promise<PageData> => {
     const infos = await store.books();
-    const titles = new Map(infos.map((b) => [b.bookId, b.title]));
+    const titles = new Map(infos.map((b) => [b.bookId, b.name ?? b.title]));
     const books: BookCites[] = [];
     for (const b of infos) {
       if (b.kind !== "book") continue;

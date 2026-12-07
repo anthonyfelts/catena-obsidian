@@ -68,7 +68,7 @@ describe("Store", () => {
   it("lists books from frontmatter plus bibles", async () => {
     const b = await new Store(memIO({ "Books/Other.md": "---\ntype: note\n---\n" })).books();
     expect(b.find((x) => x.kind === "book")).toEqual({
-      bookId: "demo-book", title: "Demo Book", author: "A. Writer",
+      bookId: "demo-book", title: "Demo Book", name: "Demo", author: "A. Writer",
       notePath: "Books/Demo.md", epubPath: "_system/epubs/demo-book.epub", kind: "book",
     });
     expect(b.filter((x) => x.kind === "bible").map((x) => [x.bookId, x.title, x.notePath, x.epubPath, x.translationId])).toContainEqual(

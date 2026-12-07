@@ -128,6 +128,7 @@ export class Store {
         out.push({
           bookId: fm.book_id,
           title: fm.title ?? name.replace(/\.md$/, ""),
+          name: name.replace(/\.md$/, ""),
           author: fm.author || null,
           notePath: path,
           epubPath: `_system/epubs/${fm.book_id}.epub`,

@@ -50,6 +50,8 @@ export type Manifest = {
 export type BookInfo = {
   bookId: string;
   title: string;
+  /** Short display name: the book note's file name (e.g. "NIGTC Revelation - Beale"), or the translation label. */
+  name?: string;
   author: string | null;
   notePath: string;
   epubPath: string;

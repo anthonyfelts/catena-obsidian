@@ -81,7 +81,7 @@ export class ReaderView extends ItemView {
   }
 
   getDisplayText(): string {
-    return this.info?.title ?? "Reader";
+    return this.info?.name ?? this.info?.title ?? "Reader";
   }
 
   getIcon(): string {

@@ -18,8 +18,9 @@ export class OpenBookModal extends FuzzySuggestModal<BookInfo> {
   }
 
   getItemText(b: BookInfo): string {
-    const kind = b.kind === "bible" ? "Bible" : b.author ?? "";
-    return kind ? `${b.title} — ${kind}` : b.title;
+    const label = b.name ?? b.title;
+    if (b.kind === "bible") return `${label} — Bible`;
+    return label === b.title ? (b.author ? `${label} — ${b.author}` : label) : `${label} — ${b.title}`;
   }
 
   onChooseItem(b: BookInfo): void {
