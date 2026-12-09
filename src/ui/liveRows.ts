@@ -20,11 +20,28 @@ export interface LiveRowsDeps {
   toolbar(path: string, book: string, chapter: number): WidgetType;
 }
 
+/** The leading frontmatter block (through its closing `---`), or null when the note has none. */
+function frontmatterLines(state: EditorState): string[] | null {
+  const doc = state.doc;
+  if (doc.lines < 2 || doc.line(1).text.trim() !== "---") return null;
+  const out = [doc.line(1).text];
+  for (let n = 2; n <= doc.lines; n++) {
+    const text = doc.line(n).text;
+    out.push(text);
+    if (text.trim() === "---") return out;
+  }
+  return null;
+}
+
 function compute(deps: LiveRowsDeps, state: EditorState): DecorationSet {
   if (!deps.enabled(state)) return Decoration.none;
-  const lines = state.doc.toJSON();
-  const page = studyPageOf(lines);
+  const fm = frontmatterLines(state);
+  if (!fm) return Decoration.none;
+  const page = studyPageOf(fm);
   if (!page) return Decoration.none;
+  const lines = state.doc.toJSON();
+  const verses = verseLines(lines);
+  if (!verses.length) return Decoration.none;
   const path = deps.path(state);
   const ranges = [];
   const start = regionStartLine(lines);
@@ -32,7 +49,7 @@ function compute(deps: LiveRowsDeps, state: EditorState): DecorationSet {
     const widget = deps.toolbar(path, page.book, page.chapter);
     ranges.push(Decoration.widget({ widget, block: true, side: 1 }).range(state.doc.line(start + 1).to));
   }
-  for (const { line, verse } of verseLines(lines)) {
+  for (const { line, verse } of verses) {
     const widget = deps.row(path, page.book, page.chapter, verse);
     ranges.push(Decoration.widget({ widget, block: true, side: 1 }).range(state.doc.line(line + 1).to));
   }
@@ -44,7 +61,8 @@ export function liveRowsField(deps: LiveRowsDeps): StateField<DecorationSet> {
   return StateField.define<DecorationSet>({
     create: (state) => compute(deps, state),
     update(value, tr) {
-      if (tr.docChanged || tr.effects.some((e) => e.is(refreshLiveRows)) || deps.enabled(tr.startState) !== deps.enabled(tr.state)) {
+      if (tr.docChanged || tr.effects.some((e) => e.is(refreshLiveRows)) || deps.enabled(tr.startState) !== deps.enabled(tr.state)
+        || deps.path(tr.startState) !== deps.path(tr.state)) {
         return compute(deps, tr.state);
       }
       return value.map(tr.changes);

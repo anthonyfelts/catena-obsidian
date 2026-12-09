@@ -39,8 +39,11 @@ export function registerStudyPage(plugin: CatenaPlugin): void {
       console.error("Catena study page:", e);
       return;
     }
-    const row = buildVerseRow(plugin, el, { sourcePath: ctx.sourcePath, book, chapter, verse, data });
+    // subscribe only once Obsidian loads the child: if the section re-rendered while `pageData` was
+    // pending, the child never loads or unloads, and an eager subscription would leak
+    const row = buildVerseRow(plugin, el, { sourcePath: ctx.sourcePath, book, chapter, verse, data, lazy: true });
     const child = new MarkdownRenderChild(row.el);
+    child.onload = row.start;
     child.onunload = row.dispose;
     ctx.addChild(child);
     // Reading view has no cursor: a click on the verse sets the verse panel's verse
@@ -80,12 +83,18 @@ export interface VerseRowOptions {
   open?: ReadonlySet<SectionId>;
   /** Fired on every user or `setAll` open/close of a non-empty section. */
   onToggle?: (id: SectionId, open: boolean) => void;
+  /** Defer the highlight-index subscription until `start()` is called. */
+  lazy?: boolean;
 }
 
-/** Builds the collapsed section row under `parent`; needs no post-processor context. */
+/**
+ * Builds the collapsed section row under `parent`; needs no post-processor context.
+ * The row subscribes to the highlight index (at build, or on `start()` when `lazy`): callers MUST call
+ * `dispose()` exactly when the row goes away.
+ */
 export function buildVerseRow(
   plugin: CatenaPlugin, parent: HTMLElement, opts: VerseRowOptions,
-): { el: HTMLElement; setAll(open: boolean): void; dispose(): void } {
+): { el: HTMLElement; setAll(open: boolean): void; start(): void; dispose(): void } {
   const { data, sourcePath } = opts;
   const key = verseKey(opts.book, opts.chapter, opts.verse);
   const counts = verseRowCounts(key, {
@@ -104,6 +113,12 @@ export function buildVerseRow(
   ];
   const setters: ((open: boolean) => void)[] = [];
   let off: (() => void) | null = null;
+  let onHighlights: (() => void) | null = null;
+  let disposed = false;
+  const start = () => {
+    if (disposed || off || !onHighlights) return;
+    off = plugin.highlights.onChange(onHighlights);
+  };
   defs.forEach((d, i) => {
     if (i) chips.createSpan({ text: " · ", cls: "catena-sp-sep" });
     const chip = chips.createEl("button", { text: d.n === null && d.id !== "highlights" ? d.label : `${d.label} ${d.n ?? counts.highlights}`, cls: "catena-sp-chip" });
@@ -135,18 +150,19 @@ export function buildVerseRow(
     if (opts.open?.has(d.id)) setOpen(true);
     if (d.id === "highlights") {
       // the index fills in after layout-ready and changes as notes are created: keep count and panel live
-      off = plugin.highlights.onChange(() => {
+      onHighlights = () => {
         chip.setText(`Highlights ${plugin.highlights.forVerse(key).length}`);
         if (rendered) {
           panel.empty();
           void renderHighlights(plugin, panel, key);
         }
-      });
+      };
     }
   });
   const setAll = (open: boolean) => setters.forEach((t) => t(open));
   row.addEventListener(ALL_EVENT, (e) => setAll((e as CustomEvent<boolean>).detail));
-  return { el: row, setAll, dispose: () => { off?.(); off = null; } };
+  if (!opts.lazy) start();
+  return { el: row, setAll, start, dispose: () => { disposed = true; off?.(); off = null; } };
 }
 
 async function renderSection(

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("obsidian", () => ({ Notice: class {}, MarkdownRenderChild: class {}, editorInfoField: {}, editorLivePreviewField: {} }));
 vi.mock("../src/ui/ReaderView", () => ({ openReader: vi.fn() }));
 
-import { EditorState, type Extension } from "@codemirror/state";
+import { EditorState, StateEffect, StateField, type Extension } from "@codemirror/state";
 import { WidgetType, type DecorationSet } from "@codemirror/view";
 import { liveRowsField, refreshLiveRows, RowStateStore, type LiveRowsDeps } from "../src/ui/liveRows";
 import { REGION_END, REGION_START } from "../src/core/verify";
@@ -113,6 +113,43 @@ describe("liveRowsField", () => {
     s = tr.state;
     expect(decos(s.field(field))).toHaveLength(3);
     expect(s.doc.toString()).toBe(fixture);
+  });
+});
+
+describe("liveRowsField edge cases", () => {
+  it("non-study doc without frontmatter yields nothing and never materialises the doc", () => {
+    const { field } = setup();
+    const doc = "# Just a note\n" + "line\n".repeat(1000);
+    const state = EditorState.create({ doc, extensions: [field as Extension] });
+    const spy = vi.spyOn(state.doc, "toJSON");
+    expect(decos(state.field(field))).toEqual([]);
+    const s = state.update({ changes: { from: 0, insert: "x" } }).state;
+    expect(decos(s.field(field))).toEqual([]);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("no toolbar when the region has no end (nothing to expand)", () => {
+    const s = setup(fixture.replace(REGION_END, ""));
+    expect(decos(s.state.field(s.field))).toEqual([]);
+  });
+
+  it("recomputes when only the path changes", () => {
+    const pathField = StateField.define<string>({
+      create: () => "a.md",
+      update: (v, tr) => { for (const e of tr.effects) if (e.is(setPath)) return e.value; return v; },
+    });
+    const setPath = StateEffect.define<string>();
+    const deps: LiveRowsDeps = {
+      enabled: () => true,
+      path: (st) => st.field(pathField),
+      row: (path, b, c, v) => new FakeWidget(`row:${path}:${v}`),
+      toolbar: (path) => new FakeWidget(`toolbar:${path}`),
+    };
+    const field = liveRowsField(deps);
+    const state = EditorState.create({ doc: fixture, extensions: [pathField, field as Extension] });
+    expect(decos(state.field(field))[0].widget.args).toBe("toolbar:a.md");
+    const s = state.update({ effects: setPath.of("b.md") }).state;
+    expect(decos(s.field(field)).map((d) => d.widget.args)).toEqual(["toolbar:b.md", "row:b.md:1", "row:b.md:2"]);
   });
 });
 

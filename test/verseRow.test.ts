@@ -28,7 +28,7 @@ beforeAll(() => {
 
 const KEY = "Matthew 5:3";
 
-function setup(opts: { open?: Set<any>; onToggle?: any } = {}) {
+function setup(opts: { open?: Set<any>; onToggle?: any; lazy?: boolean } = {}) {
   const off = vi.fn();
   const plugin = {
     highlights: { forVerse: () => [], onChange: vi.fn(() => off) },
@@ -80,6 +80,27 @@ describe("buildVerseRow", () => {
 
   it("dispose unsubscribes from highlights once", () => {
     const { row, off } = setup();
+    row.dispose();
+    expect(off).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("buildVerseRow lazy subscription", () => {
+  it("does not subscribe until start(); dispose unsubscribes once", () => {
+    const { plugin, off, row } = setup({ lazy: true });
+    expect(plugin.highlights.onChange).not.toHaveBeenCalled();
+    row.dispose(); // never loaded: nothing to release
+    expect(off).not.toHaveBeenCalled();
+    row.start(); // after dispose: stays unsubscribed
+    expect(plugin.highlights.onChange).not.toHaveBeenCalled();
+  });
+
+  it("start() subscribes once; unload unsubscribes once", () => {
+    const { plugin, off, row } = setup({ lazy: true });
+    row.start();
+    row.start();
+    expect(plugin.highlights.onChange).toHaveBeenCalledTimes(1);
+    row.dispose();
     row.dispose();
     expect(off).toHaveBeenCalledTimes(1);
   });
