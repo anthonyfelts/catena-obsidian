@@ -7,9 +7,10 @@ export function studyPageOf(lines: readonly string[]): { book: string; chapter: 
   let type: string | null = null;
   let book: string | null = null;
   let chapter: number | null = null;
-  for (let i = 1; i < lines.length; i++) {
+  let closed = false;
+  for (let i = 1; i < lines.length && !closed; i++) {
     const line = lines[i].trim();
-    if (line === "---") break;
+    if (line === "---") closed = true;
     if (line.startsWith("type:")) type = line.slice("type:".length).trim();
     else if (line.startsWith("book:")) book = unquote(line.slice("book:".length).trim());
     else if (line.startsWith("chapter:")) {
@@ -17,7 +18,7 @@ export function studyPageOf(lines: readonly string[]): { book: string; chapter: 
       if (m) chapter = Number(m[0]);
     }
   }
-  if (type !== "study-page" || !book || chapter === null) return null;
+  if (!closed || type !== "study-page" || !book || chapter === null) return null;
   return { book, chapter };
 }
 

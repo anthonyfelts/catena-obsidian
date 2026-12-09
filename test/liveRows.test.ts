@@ -48,6 +48,10 @@ describe("studyPageOf", () => {
     expect(studyPageOf(lines)).toBeNull();
   });
 
+  it("returns null when the frontmatter is never closed", () => {
+    expect(studyPageOf(fixture.slice(0, 5))).toBeNull();
+  });
+
   it("ignores a type line after the frontmatter block", () => {
     const lines = ["# Note", "type: study-page", "book: Matthew", "chapter: 5"];
     expect(studyPageOf(lines)).toBeNull();
