@@ -2,13 +2,13 @@
  * Study-page sections: a collapsed row under each verse of a `type: study-page` note, rendered live
  * in Reading view from the indexes. Pure DOM on the rendered preview; never reads or writes the file.
  */
-import { MarkdownPostProcessorContext, MarkdownRenderChild } from "obsidian";
+import { MarkdownRenderChild } from "obsidian";
 import type CatenaPlugin from "../main";
 import { compareLines, isFirstContentSection, verseOfSectionInfo, verseRowCounts } from "../core/studyRows";
 import { verseKey } from "../core/verses";
 import { pageData, renderCites, renderHighlights, renderNotes, renderXrefs, type PageData } from "./verseSections";
 
-const ALL_EVENT = "catena-sp-all";
+export const ALL_EVENT = "catena-sp-all";
 const VERSE_ID = /\^v(\d+)\s*$/;
 
 /** Leading bold number of the section's paragraph (only a `strong` that is its first element child). */
@@ -39,38 +39,60 @@ export function registerStudyPage(plugin: CatenaPlugin): void {
       console.error("Catena study page:", e);
       return;
     }
-    renderRow(plugin, ctx, el, data, book, chapter, verse);
+    const row = buildVerseRow(plugin, el, { sourcePath: ctx.sourcePath, book, chapter, verse, data });
+    const child = new MarkdownRenderChild(row.el);
+    child.onunload = row.dispose;
+    ctx.addChild(child);
     // Reading view has no cursor: a click on the verse sets the verse panel's verse
     el.addEventListener("click", () => plugin.versePanel?.setVerse(verseKey(book, chapter, verse)));
   });
 }
 
-function addToolbar(el: HTMLElement): void {
-  const bar = createDiv({ cls: "catena-sp-toolbar" });
+/** The Expand all / Collapse all bar. Callers decide which rows `onAll` reaches. */
+export function buildToolbar(onAll: (open: boolean) => void): HTMLElement {
+  const bar = document.createElement("div");
+  bar.className = "catena-sp-toolbar";
   const mk = (text: string, open: boolean) => {
     const b = bar.createEl("button", { text, cls: "catena-sp-all" });
-    b.onclick = () => {
-      const root = el.closest(".markdown-preview-view, .markdown-rendered") ?? el.parentElement ?? el;
-      root.querySelectorAll(".catena-sp-row").forEach((r) => r.dispatchEvent(new CustomEvent(ALL_EVENT, { detail: open })));
-    };
+    b.onclick = () => onAll(open);
   };
   mk("Expand all", true);
   mk("Collapse all", false);
-  el.prepend(bar);
+  return bar;
 }
 
-type SectionId = "highlights" | "cites" | "notes" | "xrefs" | "compare";
+function addToolbar(el: HTMLElement): void {
+  el.prepend(buildToolbar((open) => {
+    const root = el.closest(".markdown-preview-view, .markdown-rendered") ?? el.parentElement ?? el;
+    root.querySelectorAll(".catena-sp-row").forEach((r) => r.dispatchEvent(new CustomEvent(ALL_EVENT, { detail: open })));
+  }));
+}
 
-function renderRow(
-  plugin: CatenaPlugin, ctx: MarkdownPostProcessorContext, el: HTMLElement, data: PageData,
-  book: string, chapter: number, verse: number,
-): void {
-  const key = verseKey(book, chapter, verse);
+export type SectionId = "highlights" | "cites" | "notes" | "xrefs" | "compare";
+
+export interface VerseRowOptions {
+  sourcePath: string;
+  book: string;
+  chapter: number;
+  verse: number;
+  data: PageData;
+  /** Sections that start expanded. */
+  open?: ReadonlySet<SectionId>;
+  /** Fired on every user or `setAll` open/close of a non-empty section. */
+  onToggle?: (id: SectionId, open: boolean) => void;
+}
+
+/** Builds the collapsed section row under `parent`; needs no post-processor context. */
+export function buildVerseRow(
+  plugin: CatenaPlugin, parent: HTMLElement, opts: VerseRowOptions,
+): { el: HTMLElement; setAll(open: boolean): void; dispose(): void } {
+  const { data, sourcePath } = opts;
+  const key = verseKey(opts.book, opts.chapter, opts.verse);
   const counts = verseRowCounts(key, {
     highlights: (k) => plugin.highlights.forVerse(k),
     cites: data.cites, notes: data.notes, xrefs: data.xrefs,
   });
-  const row = el.createDiv({ cls: "catena-sp-row" });
+  const row = parent.createDiv({ cls: "catena-sp-row" });
   const chips = row.createDiv({ cls: "catena-sp-chips" });
   const panels = row.createDiv({ cls: "catena-sp-panels" });
   const defs: { id: SectionId; label: string; n: number | null }[] = [
@@ -80,7 +102,8 @@ function renderRow(
     { id: "xrefs", label: "Cross-references", n: counts.xrefs },
     { id: "compare", label: "Compare", n: null },
   ];
-  const sections: { setOpen: (open: boolean) => void; empty: boolean }[] = [];
+  const setters: ((open: boolean) => void)[] = [];
+  let off: (() => void) | null = null;
   defs.forEach((d, i) => {
     if (i) chips.createSpan({ text: " · ", cls: "catena-sp-sep" });
     const chip = chips.createEl("button", { text: d.n === null && d.id !== "highlights" ? d.label : `${d.label} ${d.n ?? counts.highlights}`, cls: "catena-sp-chip" });
@@ -96,40 +119,44 @@ function renderRow(
       panel.show();
       if (!rendered) {
         rendered = true;
-        void renderSection(plugin, ctx, d.id, panel, data, key).catch((e) => {
+        void renderSection(plugin, sourcePath, d.id, panel, data, key).catch((e) => {
           console.error("Catena study page:", e);
           panel.setText("Could not load this section.");
         });
       }
     };
-    chip.onclick = () => setOpen(panel.style.display === "none");
-    sections.push({ setOpen, empty });
+    const toggle = (open: boolean) => {
+      if (empty) return;
+      setOpen(open);
+      opts.onToggle?.(d.id, open);
+    };
+    chip.onclick = () => toggle(panel.style.display === "none");
+    setters.push(toggle);
+    if (opts.open?.has(d.id)) setOpen(true);
     if (d.id === "highlights") {
       // the index fills in after layout-ready and changes as notes are created: keep count and panel live
-      const child = new MarkdownRenderChild(row);
-      child.onload = () => {
-        child.register(plugin.highlights.onChange(() => {
-          chip.setText(`Highlights ${plugin.highlights.forVerse(key).length}`);
-          if (rendered) {
-            panel.empty();
-            void renderHighlights(plugin, panel, key);
-          }
-        }));
-      };
-      ctx.addChild(child);
+      off = plugin.highlights.onChange(() => {
+        chip.setText(`Highlights ${plugin.highlights.forVerse(key).length}`);
+        if (rendered) {
+          panel.empty();
+          void renderHighlights(plugin, panel, key);
+        }
+      });
     }
   });
-  row.addEventListener(ALL_EVENT, (e) => sections.forEach((s) => s.setOpen((e as CustomEvent<boolean>).detail)));
+  const setAll = (open: boolean) => setters.forEach((t) => t(open));
+  row.addEventListener(ALL_EVENT, (e) => setAll((e as CustomEvent<boolean>).detail));
+  return { el: row, setAll, dispose: () => { off?.(); off = null; } };
 }
 
 async function renderSection(
-  plugin: CatenaPlugin, ctx: MarkdownPostProcessorContext, id: SectionId, panel: HTMLElement, data: PageData, key: string,
+  plugin: CatenaPlugin, sourcePath: string, id: SectionId, panel: HTMLElement, data: PageData, key: string,
 ): Promise<void> {
   switch (id) {
     case "highlights": return renderHighlights(plugin, panel, key);
     case "cites": return renderCites(plugin, panel, data, key);
     case "notes": return renderNotes(plugin, panel, data, key);
-    case "xrefs": return renderXrefs(plugin, ctx.sourcePath, panel, data, key);
+    case "xrefs": return renderXrefs(plugin, sourcePath, panel, data, key);
     case "compare": return renderCompare(plugin, panel, key);
   }
 }
