@@ -12,6 +12,8 @@ export interface CatenaSettings {
   lastHighlightColor: HighlightColor;
   readerFontSize: number;
   readerFlow: "scrolled" | "paginated";
+  /** Per-verse study-page rows in Live Preview (display only). */
+  liveRows: boolean;
 }
 
 export const DEFAULT_SETTINGS: CatenaSettings = {
@@ -27,6 +29,7 @@ export const DEFAULT_SETTINGS: CatenaSettings = {
   readerFontSize: 100,
   readerFlow: "scrolled",
   lastHighlightColor: "yellow",
+  liveRows: true,
 };
 
 export function mergeSettings(saved: Partial<CatenaSettings> | null | undefined): CatenaSettings {
@@ -107,6 +110,17 @@ export class CatenaSettingTab extends PluginSettingTab {
             s.readerFlow = v as CatenaSettings["readerFlow"];
             await this.plugin.saveSettings();
           }),
+      );
+
+    new Setting(containerEl)
+      .setName("Study-page rows in Live Preview")
+      .setDesc("Show the per-verse rows (Cited in, Study notes, …) while editing a study page.")
+      .addToggle((t) =>
+        t.setValue(s.liveRows).onChange(async (v) => {
+          s.liveRows = v;
+          await this.plugin.saveSettings();
+          this.plugin.refreshLiveRows();
+        }),
       );
   }
 }
