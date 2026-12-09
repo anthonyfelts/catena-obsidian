@@ -59,3 +59,14 @@
 ## Final
 - Open a study page, then check Obsidian's memory use (Activity Monitor) — about 60 MB of index data loads once
 - Also (final review fixes): insert a verse twice in a row → two separate callouts with a blank line between; in a Bible reader, verse menu → *Open study page* for a chapter with no study page shows a Notice and creates no note; a Bible highlight's source label names the book once ("NASB 2020, Romans 8:28–29"); move a highlight note out of `Highlights/`, then change its colour in the reader or re-import from Kindle → "Highlight note moved outside Highlights/ — not updated: <path>" and the note is unchanged.
+
+## Study-page rows in Live Preview
+- Open `Bible/Matthew/Matthew 5.md` in Live Preview → the Expand all / Collapse all toolbar appears under the region-start line and a collapsed row under every verse; no rows in `## Notes` and none in non-study-page notes.
+- Cited in on 5:3 lists France / Beale / Gregg; clicking an entry opens the reader there.
+- Typing in `## Notes` doesn't collapse open rows; typing in `Bible/Psalms/Psalm 119.md` doesn't lag.
+- Clicking a chip (or anything inside a row) doesn't move the cursor.
+- Expand all, then scroll far down → rows that come into view are open too; Collapse all closes them.
+- Source mode (Cmd+/ toggle, or the "Source mode" view option) → no rows; back to Live Preview → rows return.
+- Settings → Catena → turn "Study-page rows in Live Preview" off → rows vanish without reopening the note; on → they return.
+- Reading view unchanged (rows and toolbar exactly as before).
+- The file is unchanged afterwards (`verify` → All sources verified; no unsaved/modified indicator from just viewing).

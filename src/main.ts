@@ -1,4 +1,5 @@
-import { Notice, Platform, Plugin, TAbstractFile, TFile } from "obsidian";
+import { MarkdownView, Notice, Platform, Plugin, TAbstractFile, TFile } from "obsidian";
+import type { EditorView } from "@codemirror/view";
 import { CatenaSettingTab, CatenaSettings, mergeSettings } from "./settings";
 import { SafeWriter, Store, storeWriteHook, type VaultIO } from "./core/store";
 import { obsidianIO } from "./obsidianIO";
@@ -7,6 +8,7 @@ import { openReader, ReaderView, VIEW_TYPE_READER } from "./ui/ReaderView";
 import { openGoToVerse, verseMenuActions } from "./ui/bibleNav";
 import { HighlightIndex } from "./core/highlightIndex";
 import { registerStudyPage } from "./ui/studyPage";
+import { liveRowsExtension, refreshLiveRows } from "./ui/liveRows";
 import { LinkIndex } from "./core/versePanel";
 import { revealVersePanel, studyCursorExtension, VersePanel, VIEW_TYPE_VERSE_PANEL } from "./ui/VersePanel";
 import { OpenBookModal, OrphanedHighlightsModal, openInsertVerse } from "./ui/modals";
@@ -55,6 +57,7 @@ export default class CatenaPlugin extends Plugin {
     registerStudyPage(this);
     this.registerView(VIEW_TYPE_VERSE_PANEL, (leaf) => new VersePanel(leaf, this));
     this.registerEditorExtension(studyCursorExtension(this));
+    this.registerEditorExtension(liveRowsExtension(this));
     this.addCommand({ id: "open-verse-panel", name: "Open verse panel", callback: () => void revealVersePanel(this).catch(console.error) });
     verseMenuActions.studyNotes = (ctx) => revealVersePanel(this, ctx.key);
     this.registerHoverLinkSource("catena", { display: "Catena reader", defaultMod: false });
@@ -191,6 +194,15 @@ export default class CatenaPlugin extends Plugin {
         if (fm) this.highlights.set(f.path, fm);
       }));
     });
+  }
+
+  /** Re-evaluates the Live Preview rows in every open note (after the setting changes). */
+  refreshLiveRows(): void {
+    for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
+      if (!(leaf.view instanceof MarkdownView)) continue;
+      const cm = (leaf.view.editor as unknown as { cm?: EditorView }).cm;
+      cm?.dispatch({ effects: refreshLiveRows.of(null) });
+    }
   }
 
   async loadSettings(): Promise<void> {
