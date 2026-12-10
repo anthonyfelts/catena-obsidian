@@ -45,7 +45,7 @@ async function env(): Promise<Env> {
       for (const k of Object.keys(vault)) if (k.startsWith(d + "/")) s.add(d + "/" + k.slice(d.length + 1).split("/")[0]);
       return [...s];
     },
-    write: async () => { e.writes++; }, rename: async () => { e.writes++; }, remove: async () => { e.writes++; },
+    write: async () => { e.writes++; }, rename: async () => { e.writes++; }, remove: async () => { e.writes++; }, trash: async () => { e.writes++; },
     mkdir: async () => { e.writes++; }, process: async () => { e.writes++; return ""; },
   };
   return e;

@@ -216,6 +216,33 @@ async function setup(kindleEpub?: Uint8Array) {
 const notes = (io: { files: Map<string, string> }) => [...io.files.entries()].filter(([p]) => p.startsWith("Highlights/"));
 const writes = (io: ReturnType<typeof memVault>) => io.write.mock.calls.length + io.process.mock.calls.length;
 
+describe("highlights deleted in Obsidian", () => {
+  it("are not created again; others are, and clearing the record brings them back", async () => {
+    const s = await setup();
+    s.kindle.put(SDR, sidecar([A1, A2]));
+    await runKoreaderImport(s.deps(), ROOT);
+    const [path] = notes(s.io).find(([, t]) => t.includes("\n> beta gamma\n"))!;
+    s.io.files.delete(path);
+    s.index.delete(path);
+    const dismissed = new Set([path.split("/").pop()!.replace(/\.md$/, "")]);
+    const r = await runKoreaderImport({ ...s.deps(), dismissed }, ROOT);
+    expect(r).toMatchObject({ created: 0, updated: 0, deletedFlagged: 0, skippedDeleted: 1, errors: [] });
+    expect(s.io.files.has(path)).toBe(false);
+    dismissed.clear();
+    expect(await runKoreaderImport({ ...s.deps(), dismissed }, ROOT)).toMatchObject({ created: 1, skippedDeleted: 0 });
+    expect(s.io.files.has(path)).toBe(true);
+  });
+  it("a note that exists again (restored from the trash) is updated, not skipped", async () => {
+    const s = await setup();
+    s.kindle.put(SDR, sidecar([A1]));
+    await runKoreaderImport(s.deps(), ROOT);
+    s.reindex();
+    const dismissed = new Set([notes(s.io)[0][0].split("/").pop()!.replace(/\.md$/, "")]);
+    s.kindle.put(SDR, sidecar([{ ...A1, note: "edited" }]), 2000);
+    expect(await runKoreaderImport({ ...s.deps(), dismissed }, ROOT)).toMatchObject({ updated: 1, skippedDeleted: 0 });
+  });
+});
+
 describe("runKoreaderImport", () => {
   it("creates one note per highlight annotation, with mapped colour, Kindle note and context", async () => {
     const s = await setup();

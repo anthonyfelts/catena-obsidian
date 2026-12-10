@@ -25,6 +25,7 @@ import {
 import type { Location } from "../core/types";
 import { parseVerseKey, sectionVerses } from "../core/verses";
 import type { HighlightColor } from "../settings";
+import { deleteHighlight } from "./deleteHighlight";
 import { colorOf, drawHighlight, highlightValue, sectionSpan, type HlAnnotation } from "./highlightOverlay";
 import type { ReaderView } from "./ReaderView";
 
@@ -499,12 +500,16 @@ export function attachReaderHighlights(plugin: CatenaPlugin, reader: ReaderView)
     menu.showAtPosition(framePos(doc, e.clientX, e.clientY));
   };
 
-  /** Several highlights under the click: one "open" item each. */
+  /** Several highlights under the click: an "open" and a "delete" item each. */
   const chooseMenu = (doc: Document, hits: { path: string; h: Highlight }[], e: MouseEvent) => {
     const menu = new Menu();
     for (const { path, h } of hits) {
       menu.addItem((i) => i.setTitle(`Open highlight note: ${highlightLabel(h)}`).setIcon("file-text")
         .onClick(() => void openHighlightNote(plugin, path, false).catch(console.error)));
+    }
+    menu.addSeparator();
+    for (const { path, h } of hits) {
+      menu.addItem((i) => i.setTitle(`Delete highlight: ${highlightLabel(h)}`).setIcon("trash-2").onClick(() => void deleteHighlight(plugin, path)));
     }
     menu.showAtPosition(framePos(doc, e.clientX, e.clientY));
   };
@@ -514,6 +519,8 @@ export function attachReaderHighlights(plugin: CatenaPlugin, reader: ReaderView)
     menu.addItem((i) => i.setTitle("Open highlight note").setIcon("file-text").onClick(() => void openHighlightNote(plugin, path, false).catch(console.error)));
     menu.addItem((i) => i.setTitle("Add note").setIcon("message-square").onClick(() => void openHighlightNote(plugin, path, true).catch(console.error)));
     colorItems(menu, (c) => `Colour: ${c}`, (c) => void setFields(path, { color: c }));
+    menu.addSeparator();
+    menu.addItem((i) => i.setTitle("Delete highlight").setIcon("trash-2").onClick(() => void deleteHighlight(plugin, path)));
     menu.showAtPosition(framePos(doc, e.clientX, e.clientY));
   };
 

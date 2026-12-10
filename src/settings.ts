@@ -122,5 +122,17 @@ export class CatenaSettingTab extends PluginSettingTab {
           this.plugin.refreshLiveRows();
         }),
       );
+
+    const skipped = this.plugin.dismissedKindle;
+    new Setting(containerEl)
+      .setName("Deleted Kindle highlights")
+      .setDesc(`Kindle imports skip highlights whose notes you deleted in Obsidian (${skipped.size} now). Reset to import them again.`)
+      .addButton((b) =>
+        b.setButtonText("Reset").setDisabled(!skipped.size).onClick(async () => {
+          skipped.clear();
+          await this.plugin.savePluginData();
+          this.display();
+        }),
+      );
   }
 }

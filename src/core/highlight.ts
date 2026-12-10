@@ -1,5 +1,6 @@
 import { noteName, BOOKS } from "./canon";
 import { FM_RE, KINDLE_RE, NOTES_RE } from "./noteStructure";
+import { parseFrontmatter } from "./store";
 import type { Location } from "./types";
 
 export type HLocation = Location & { cfi?: string };
@@ -42,6 +43,11 @@ export async function koreaderId(bookId: string, datetime: string, pos0: string)
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
   const hex = Array.from(digest.slice(0, 6), (b) => b.toString(16).padStart(2, "0")).join("");
   return `kr-${hex}`;
+}
+
+/** The id a Kindle import gives this highlight, whatever its note is called now; null if it is not from the Kindle. */
+export async function kindleIdOf(h: Highlight): Promise<string | null> {
+  return h.origin === "koreader" && h.koreader ? koreaderId(h.bookId, h.koreader.datetime, h.koreader.pos0) : null;
 }
 
 export function notePath(h: Pick<Highlight, "id">, bookShortTitle: string): string {
@@ -210,6 +216,29 @@ export function replaceKindleSection(body: string, text: string): { text: string
   if (n) return { text: head + rest.slice(0, n.index) + section + eol + rest.slice(n.index), applied: true };
   if (rest !== "" && !rest.endsWith("\n")) return { text: body, applied: false };
   return { text: head + rest + section, applied: true };
+}
+
+// ---- owner text ------------------------------------------------------------
+
+/**
+ * Whether deleting this note would lose something written by hand: any text besides the frontmatter,
+ * the opening quote and the two template headings. The Kindle note counts too, unless it is a copy
+ * of one still on the Kindle.
+ */
+export function hasOwnerText(text: string): boolean {
+  const fm = parseFrontmatter(text);
+  const kindleHasIt = fm.origin === "koreader" && fm.status !== "deleted_on_kindle";
+  const lines = text.slice(FM_RE.exec(text)?.[0].length ?? 0).split(/\r?\n/);
+  let i = 0;
+  while (i < lines.length && lines[i].startsWith(">")) i++;
+  let section: "quote" | "kindle" | "notes" = "quote";
+  for (; i < lines.length; i++) {
+    const line = lines[i];
+    if (section === "quote" && KINDLE_RE.test(line)) section = "kindle";
+    else if (section !== "notes" && NOTES_RE.test(line)) section = "notes";
+    else if (line.trim() !== "" && !(section === "kindle" && kindleHasIt && !line.startsWith("## "))) return true;
+  }
+  return false;
 }
 
 // ---- frontmatter patches ---------------------------------------------------

@@ -47,6 +47,13 @@ export function obsidianIO(app: App): VaultIO {
       if (f) await vault.delete(f);
       else await adapter.remove(n(path));
     },
+    async trash(path) {
+      const f = file(path);
+      if (!f) throw new Error(`Catena: trash ${n(path)}: not an indexed vault file`);
+      // not fileManager.trashFile: with "Deleted files: permanently delete" it would skip the trash
+      const option = (vault as unknown as { getConfig?: (key: string) => unknown }).getConfig?.("trashOption");
+      await vault.trash(f, option !== "local");
+    },
     async mkdir(dir) {
       const d = n(dir);
       if (await adapter.exists(d)) return;

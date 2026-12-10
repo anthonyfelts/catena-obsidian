@@ -13,6 +13,8 @@ export interface VaultIO {
   write(path: string, data: string): Promise<void>;
   rename(a: string, b: string): Promise<void>;
   remove(path: string): Promise<void>;
+  /** Move a file to the system or vault trash; never deletes permanently. */
+  trash(path: string): Promise<void>;
   /** Create `dir` and any missing parents; no-op if it exists. */
   mkdir(dir: string): Promise<void>;
   /** Atomic read-modify-write (Obsidian vault.process); returns the new text. */
@@ -296,6 +298,14 @@ export class SafeWriter {
       assertOnlyMutableChanged(path, old, next);
       return next;
     });
+    this.onWrite?.(p);
+  }
+
+  /** Move one highlight note to the trash. The only way the plugin removes a note. */
+  async trashHighlight(path: string): Promise<void> {
+    const p = this.requireHighlightNote(path, true);
+    if (parseFrontmatter(await this.io.read(p)).type !== "highlight") throw new ForbiddenWrite(path, "not a highlight note");
+    await this.io.trash(p);
     this.onWrite?.(p);
   }
 
