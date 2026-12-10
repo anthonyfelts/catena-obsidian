@@ -6,6 +6,7 @@ import { obsidianIO } from "./obsidianIO";
 import { parseDeepLink } from "./core/deeplink";
 import { openReader, ReaderView, VIEW_TYPE_READER } from "./ui/ReaderView";
 import { openGoToVerse, verseMenuActions } from "./ui/bibleNav";
+import { kindleIdOf, type Highlight } from "./core/highlight";
 import { HighlightIndex } from "./core/highlightIndex";
 import { registerStudyPage } from "./ui/studyPage";
 import { liveRowsExtension, refreshLiveRows } from "./ui/liveRows";
@@ -16,7 +17,7 @@ import type { FingerprintCache } from "./core/koreader";
 import { importKoreader } from "./ui/koreaderImport";
 import { ensureHighlightsBase, runVerify } from "./ui/verifyCommand";
 
-type PluginData = Partial<CatenaSettings> & { positions?: Record<string, string>; kindleFingerprints?: FingerprintCache; basesCreated?: boolean };
+type PluginData = Partial<CatenaSettings> & { positions?: Record<string, string>; kindleFingerprints?: FingerprintCache; basesCreated?: boolean; dismissedKindle?: string[] };
 
 export default class CatenaPlugin extends Plugin {
   settings!: CatenaSettings;
@@ -24,6 +25,8 @@ export default class CatenaPlugin extends Plugin {
   positions: Record<string, string> = {};
   /** Content fingerprints of Kindle EPUBs by path (reused while size and mtime match). */
   kindleFingerprints: FingerprintCache = {};
+  /** Ids of Kindle highlights whose notes were deleted in Obsidian; imports do not create them again. */
+  dismissedKindle = new Set<string>();
   /** Set once the All highlights base was created (or found); it is never recreated. */
   basesCreated = false;
   io!: VaultIO;
@@ -181,10 +184,19 @@ export default class CatenaPlugin extends Plugin {
         if (fm?.type === "highlight") this.highlights.set(f.path, fm);
       }
       this.registerEvent(this.app.metadataCache.on("changed", (file, _data, cache) => {
-        if (file.extension === "md") this.highlights.set(file.path, cache.frontmatter);
+        // a late event for a note deleted meanwhile must not index it again
+        if (file.extension !== "md" || !this.app.vault.getFileByPath(file.path)) return;
+        this.highlights.set(file.path, cache.frontmatter);
+        // a note back from the trash is wanted again
+        const h = this.dismissedKindle.size ? this.highlights.get(file.path) : undefined;
+        if (h) void this.setKindleDismissed(h, false).catch(console.error);
       }));
       this.registerEvent(this.app.vault.on("delete", (f) => {
-        if (f instanceof TFile) this.highlights.delete(f.path);
+        if (!(f instanceof TFile)) return;
+        const h = this.highlights.get(f.path);
+        this.highlights.delete(f.path);
+        // however the note was deleted (reader menu or Obsidian itself), the next import must not bring it back
+        if (h) void this.setKindleDismissed(h, true).catch(console.error);
       }));
       this.registerEvent(this.app.vault.on("rename", (f, old) => {
         if (!(f instanceof TFile)) return;
@@ -205,12 +217,21 @@ export default class CatenaPlugin extends Plugin {
     }
   }
 
+  private async setKindleDismissed(h: Highlight, dismissed: boolean): Promise<void> {
+    const id = await kindleIdOf(h);
+    if (!id || this.dismissedKindle.has(id) === dismissed) return;
+    if (dismissed) this.dismissedKindle.add(id);
+    else this.dismissedKindle.delete(id);
+    await this.savePluginData();
+  }
+
   async loadSettings(): Promise<void> {
     const data = ((await this.loadData()) ?? {}) as PluginData;
-    const { positions, kindleFingerprints, basesCreated, ...settings } = data;
+    const { positions, kindleFingerprints, basesCreated, dismissedKindle, ...settings } = data;
     this.basesCreated = basesCreated === true;
     this.positions = positions && typeof positions === "object" ? { ...positions } : {};
     this.kindleFingerprints = kindleFingerprints && typeof kindleFingerprints === "object" ? { ...kindleFingerprints } : {};
+    this.dismissedKindle = new Set(Array.isArray(dismissedKindle) ? dismissedKindle : []);
     this.settings = mergeSettings(settings);
   }
 
@@ -219,7 +240,7 @@ export default class CatenaPlugin extends Plugin {
   }
 
   async savePluginData(): Promise<void> {
-    const data: PluginData = { ...this.settings, positions: this.positions, kindleFingerprints: this.kindleFingerprints, basesCreated: this.basesCreated };
+    const data: PluginData = { ...this.settings, positions: this.positions, kindleFingerprints: this.kindleFingerprints, basesCreated: this.basesCreated, dismissedKindle: [...this.dismissedKindle] };
     await this.saveData(data);
   }
 }

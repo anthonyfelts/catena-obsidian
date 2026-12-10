@@ -29,6 +29,7 @@ function memIO(extra: Record<string, string> = {}) {
     write: vi.fn(async (p: string, data: string) => { files.set(p, data); }),
     rename: vi.fn(async (a: string, b: string) => { files.set(b, files.get(a)!); files.delete(a); }),
     remove: vi.fn(async (p: string) => { files.delete(p); }),
+    trash: vi.fn(async (p: string) => { files.delete(p); }),
     dirs: new Set<string>(),
     mkdir: vi.fn(async (d: string) => { io.dirs.add(d); }),
     process: vi.fn(async (p: string, fn: (o: string) => string) => {

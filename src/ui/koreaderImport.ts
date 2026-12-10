@@ -61,6 +61,7 @@ export async function importKoreader(plugin: CatenaPlugin, kindleRoot: string): 
       writer: plugin.writer,
       index: plugin.highlights,
       fingerprints: plugin.kindleFingerprints,
+      dismissed: plugin.dismissedKindle,
       parseXhtml: (xml) => new DOMParser().parseFromString(xml, "application/xhtml+xml"),
     }, kindleRoot);
     if (JSON.stringify(plugin.kindleFingerprints) !== cacheBefore) await plugin.savePluginData().catch(console.error);
@@ -93,6 +94,7 @@ export class KoreaderReportModal extends Modal {
       ["Highlights created", r.created],
       ["Highlights updated", r.updated],
       ["Marked deleted on Kindle", r.deletedFlagged],
+      ["Skipped (deleted in Obsidian)", r.skippedDeleted],
       ["New highlights placed by quote (positions re-anchored in the reader)", r.quoteFallback],
     ];
     const table = contentEl.createEl("table", { cls: "catena-import-report" });

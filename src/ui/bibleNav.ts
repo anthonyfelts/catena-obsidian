@@ -5,6 +5,7 @@ import { noteName, parseTyped } from "../core/canon";
 import { rangeOf } from "../core/location";
 import type { Location } from "../core/types";
 import { parseVerseKey, sectionVerses, verseAtPoint, verseKey, type SectionVerse } from "../core/verses";
+import { deleteHighlight } from "./deleteHighlight";
 import { openReader, type ReaderView } from "./ReaderView";
 import { highlightLabel, openHighlightNote } from "./readerHighlights";
 
@@ -17,7 +18,7 @@ export type VerseMenuContext = {
   verse: number;
   index: number;
   doc: Document;
-  /** Highlights drawn under the click point (each gets an "Open highlight note" item). */
+  /** Highlights drawn under the click point (each gets an "Open highlight note" and a "Delete highlight" item). */
   highlights?: { path: string; label: string }[];
 };
 
@@ -189,5 +190,10 @@ export function showVerseMenu(ctx: VerseMenuContext, pos: { x: number; y: number
     item.setTitle("Copy reference").setIcon("copy").onClick(() => {
       void navigator.clipboard.writeText(ctx.key).then(() => new Notice(`Copied ${ctx.key}`));
     }));
+  if (ctx.highlights?.length) menu.addSeparator();
+  for (const hl of ctx.highlights ?? []) {
+    menu.addItem((item) =>
+      item.setTitle(`Delete highlight: ${hl.label}`).setIcon("trash-2").onClick(() => void deleteHighlight(ctx.plugin, hl.path)));
+  }
   menu.showAtPosition(pos);
 }

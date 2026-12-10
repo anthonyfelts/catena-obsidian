@@ -226,6 +226,8 @@ export type ImportReport = {
   created: number;
   updated: number;
   deletedFlagged: number;
+  /** Still on the Kindle, but their notes were deleted in Obsidian: not created again. */
+  skippedDeleted: number;
   unmatched: string[];
   errors: string[];
   /** New notes whose XPointers could not be used as-is (the reader re-anchors them by quote). */
@@ -242,6 +244,8 @@ export type ImportDeps = {
   index: HighlightIndex;
   /** Content fingerprints of Kindle EPUBs by path; entries are reused while size and mtime match. */
   fingerprints: FingerprintCache;
+  /** Ids of Kindle highlights whose notes were deleted in Obsidian. */
+  dismissed?: ReadonlySet<string>;
   /** XHTML parser (DOMParser); enables verses, prefix/suffix and the quote check for new notes. */
   parseXhtml?: (xml: string) => Document | null;
 };
@@ -336,7 +340,7 @@ type BookCtx = {
 export async function runKoreaderImport(deps: ImportDeps, kindleRoot: string): Promise<ImportReport> {
   const { kindle, io, store, writer, index } = deps;
   const root = kindleRoot.replace(/\/+$/, "") || "/";
-  const report: ImportReport = { sidecars: 0, matched: 0, created: 0, updated: 0, deletedFlagged: 0, unmatched: [], errors: [], quoteFallback: 0, warnings: [] };
+  const report: ImportReport = { sidecars: 0, matched: 0, created: 0, updated: 0, deletedFlagged: 0, skippedDeleted: 0, unmatched: [], errors: [], quoteFallback: 0, warnings: [] };
   const rel = (p: string) => (p.startsWith(root + "/") ? p.slice(root.length + 1) : p);
 
   const rootStat = await kindle.stat(root).catch(() => null);
@@ -523,6 +527,8 @@ async function upsert(deps: ImportDeps, ctx: BookCtx, a: KoAnnotation, id: strin
     report.updated++;
     return;
   }
+
+  if (deps.dismissed?.has(id)) { report.skippedDeleted++; return; }
 
   const c = locs.resolved ? await context(deps, ctx, a, locs.start, locs.end, report) : null;
   if (!locs.resolved || (deps.parseXhtml && !c?.matches)) report.quoteFallback++;

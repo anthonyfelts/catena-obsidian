@@ -70,3 +70,10 @@
 - Settings → Catena → turn "Study-page rows in Live Preview" off → rows vanish without reopening the note; on → they return.
 - Reading view unchanged (rows and toolbar exactly as before).
 - The file is unchanged afterwards (`verify` → All sources verified; no unsaved/modified indicator from just viewing).
+
+## Deleting highlights
+- In a book, right-click a highlight with no writing → *Delete highlight* → the colour disappears at once, the note is in the trash, and its study-page row count and verse panel entry are gone.
+- Same with text under `## Notes` → asks first; Cancel (or Esc) keeps both; Delete moves both to the trash, including text typed just before.
+- In a Bible, click a highlighted verse → the menu has *Delete highlight: …* for each highlight there. Overlapping highlights in a book: right-click lists open and delete items for each.
+- Put a deleted note back from the trash → the highlight reappears.
+- Kindle: delete an imported highlight in Obsidian, re-import → not created again, report shows "Skipped (deleted in Obsidian)"; Settings → Catena → Deleted Kindle highlights → Reset, re-import → it returns.
