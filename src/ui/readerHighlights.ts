@@ -25,6 +25,7 @@ import {
 import type { Location } from "../core/types";
 import { parseVerseKey, sectionVerses } from "../core/verses";
 import type { HighlightColor } from "../settings";
+import { addLookupItem } from "./dictLookup";
 import { deleteHighlight } from "./deleteHighlight";
 import { colorOf, drawHighlight, highlightValue, sectionSpan, type HlAnnotation } from "./highlightOverlay";
 import type { ReaderView } from "./ReaderView";
@@ -496,6 +497,7 @@ export function attachReaderHighlights(plugin: CatenaPlugin, reader: ReaderView)
     if (sub) colorItems(sub, (c) => c, (c) => run(c, false));
     else colorItems(menu, (c) => `Highlight ${c}`, (c) => run(c, false));
     menu.addItem((i) => i.setTitle("Highlight + note").setIcon("message-square").onClick(() => run(last, true)));
+    addLookupItem(menu, plugin, range.toString());
     menu.addItem((i) => i.setTitle("Copy").setIcon("copy").onClick(() => void navigator.clipboard.writeText(range.toString())));
     menu.showAtPosition(framePos(doc, e.clientX, e.clientY));
   };

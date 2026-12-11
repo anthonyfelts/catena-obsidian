@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("obsidian", () => ({ Notice: class {}, Menu: class {}, Modal: class {} }));
 vi.mock("../src/ui/ReaderView", () => ({ openReader: vi.fn() }));
+vi.mock("../src/ui/dictLookup", () => ({ addLookupItem: vi.fn() }));
 
 import { attachReaderRefs } from "../src/ui/readerRefs";
 
