@@ -228,4 +228,12 @@ describe("createBaseOnce", () => {
       { kind: "missing", path: "library/gone.epub", expected: sha, actual: null },
     ]);
   });
+  it("checks dictionaries manifest sources[]", async () => {
+    const e = await env();
+    const sha = await sha256Hex(epubBuf);
+    e.vault["_system/dictionaries/abd/manifest.json"] = JSON.stringify({ sources: [{ path: "library/d.epub", sha256: "bad" }] });
+    e.ext["/proj/library/d.epub"] = epubBuf;
+    const r = await verifyVault(e.io, opts(e));
+    expect(r.mismatches).toEqual([{ kind: "source", path: "library/d.epub", expected: "bad", actual: sha }]);
+  });
 });

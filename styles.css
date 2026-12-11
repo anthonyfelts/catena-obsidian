@@ -191,3 +191,23 @@
 .catena-wp-occ { margin: 6px 0 6px 12px; }
 .catena-wp-text { color: var(--text-muted); }
 .catena-wp-footer { margin-top: 16px; font-size: var(--font-ui-smaller); color: var(--text-faint); }
+
+/* Bible dictionary panel */
+.catena-dict { padding: 8px; }
+.catena-dict-search { width: 100%; margin-bottom: 6px; }
+.catena-dict-back { margin-bottom: 6px; }
+.catena-dict-title { font-size: 1.4em; line-height: 1.2; font-weight: var(--font-semibold); }
+.catena-dict-muted { color: var(--text-muted); font-size: 0.65em; font-weight: normal; }
+.catena-dict-authors { color: var(--text-muted); margin-bottom: 6px; }
+.catena-dict-outline { margin: 6px 0; font-size: 0.9em; }
+.catena-dict-body h4, .catena-dict-body h5 { margin: 10px 0 4px; }
+.catena-dict-ref, .catena-dict-see { cursor: pointer; }
+.catena-dict-cmd { display: block; margin-top: 6px; user-select: all; white-space: pre-wrap; }
+.catena-dict-candidate { padding: 6px 4px; border-bottom: 1px solid var(--background-modifier-border); cursor: pointer; }
+.catena-dict-candidate:hover { background: var(--background-modifier-hover); }
+.catena-dict-cand-title { font-weight: var(--font-semibold); }
+.catena-dict-snippet { color: var(--text-muted); font-size: 0.9em; }
+.catena-dict-bib { margin-top: 10px; }
+.catena-dict-bib div { margin: 3px 0; color: var(--text-muted); }
+mark.catena-dict-flash { animation: catena-dict-flash 2s ease-out forwards; }
+@keyframes catena-dict-flash { from { background: var(--text-highlight-bg); } to { background: transparent; } }
