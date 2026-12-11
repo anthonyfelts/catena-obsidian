@@ -107,6 +107,15 @@ describe("WordPanel", () => {
     expect(el.querySelector(".catena-wp-header")?.textContent).toContain("πτωχός");
     expect(el.querySelector(".catena-wp-back")).toBeNull();
   });
+  it("keeps the back button when the word is missing", async () => {
+    const { panel, el } = setup();
+    await panel.setWord({ key: "Matthew 5:3", index: 2 });
+    await panel.setWord({ key: "Matthew 5:3", index: 99 });
+    expect(el.textContent).toContain("Greek data not imported");
+    (el.querySelector(".catena-wp-back") as HTMLElement).click();
+    await flush();
+    expect(el.querySelector(".catena-wp-header")?.textContent).toContain("πτωχός");
+  });
   it("reports missing Greek data", async () => {
     const { panel, el } = setup({ chapter: null });
     await panel.setWord({ key: "Matthew 5:3", index: 2 });

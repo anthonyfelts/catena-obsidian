@@ -76,13 +76,13 @@ export class WordPanel extends ItemView {
     const v = parseVerseKey(ref.key);
     const chapter = v ? await store.greekChapter(v.book, v.chapter) : null;
     const word = v && chapter ? chapter[String(v.verse)]?.[ref.index] : undefined;
-    if (!word) {
-      out.createDiv({ cls: "catena-vp-none", text: "Greek data not imported — run import-greek-nt" });
-      return;
-    }
     if (this.history.length) {
       const back = out.createEl("button", { cls: "catena-wp-back", text: "←", attr: { "aria-label": "Back" } });
       back.onclick = () => void this.back().catch(console.error);
+    }
+    if (!word) {
+      out.createDiv({ cls: "catena-vp-none", text: "Greek data not imported — run import-greek-nt" });
+      return;
     }
 
     let info: LemmaInfo | null = null;
