@@ -1,7 +1,7 @@
 /** Right-sidebar Bible dictionary panel: articles, outline, clickable verse refs and See links, history. */
 import { ItemView, WorkspaceLeaf } from "obsidian";
 import type CatenaPlugin from "../main";
-import { lookup } from "../core/dictionary";
+import { lookup, lookupKey, variants } from "../core/dictionary";
 import type { DictArticle, DictBlock, DictIndex } from "../core/dictionary";
 
 export const VIEW_TYPE_DICTIONARY_PANEL = "catena-dictionary-panel";
@@ -14,7 +14,52 @@ export const dictActions: { verse?: (plugin: CatenaPlugin, key: string) => void 
 const FOOTER = "The Anchor Bible Dictionary, ed. David Noel Freedman (Doubleday, 1992)";
 const STUB_TEXT = "Article text not found in this copy";
 const IMPORT_CMD = 'cd tools && .venv/bin/python -m catena_tools import-dictionary "../library/dictionaries/<file>.pdf" --id abd --title "Anchor Bible Dictionary"';
-const SEE = /\bSee (also )?([A-Z][^.;)]+)/g;
+const SEE_PREFIX = /\bsee (also )?/gi;
+const UPPER_RUN = /[A-Z][A-Z’'\-]*(?:[ ,]+[A-Z][A-Z’'\-]*)*(?![a-z])/y;
+const MIXED_RUN = /[A-Z][^.;)\n]*/y;
+const CATEGORY = /\s*\(([A-Z][A-Z ]*)\)/y;
+const CAT_ANY = /\s*\([A-Z][A-Z ]*\)/g;
+
+type SeeSpan = { start: number; end: number; term: string };
+
+/** Find "See X" / "(see X; Y)" cross-references; a span is only returned when `has(term)` says it resolves. */
+export function seeSpans(text: string, has: (term: string) => boolean): SeeSpan[] {
+  const out: SeeSpan[] = [];
+  for (const m of text.matchAll(SEE_PREFIX)) {
+    let pos = m.index! + m[0].length;
+    let first = true;
+    for (;;) {
+      UPPER_RUN.lastIndex = pos;
+      MIXED_RUN.lastIndex = pos;
+      const up = UPPER_RUN.exec(text);
+      let core: string, end: number;
+      if (up) {
+        core = up[0];
+        end = pos + core.length;
+        CATEGORY.lastIndex = end;
+        const c = CATEGORY.exec(text);
+        if (c) end += c[0].length;
+        // a comma run ("ZION, MOUNT") falls back to its first element when the whole does not resolve
+        if (!has(core) && core.includes(",")) core = core.split(",")[0].trim();
+      } else {
+        const mx = MIXED_RUN.exec(text);
+        if (!mx) break;
+        end = pos + mx[0].trimEnd().length;
+        core = mx[0].trimEnd().replace(CAT_ANY, "").replace(/\s+\d+$/, "").trim();
+      }
+      if (core && has(core)) {
+        out.push({ start: first ? m.index! : pos, end, term: core });
+        first = false;
+      }
+      const sep = /\s*;\s*(?=[A-Z])/y;
+      sep.lastIndex = end;
+      const s = sep.exec(text);
+      if (!s) break;
+      pos = end + s[0].length;
+    }
+  }
+  return out;
+}
 
 type View =
   | { kind: "article"; t: DictTarget }
@@ -25,7 +70,7 @@ type View =
 type Seg = { text: string; link?: { kind: "ref"; key: string } | { kind: "see"; term: string }; flash?: boolean };
 
 /** Split a block's text into plain / ref / See segments, then mark the flash range. */
-function segments(b: DictBlock, flash?: [number, number]): Seg[] {
+function segments(b: DictBlock, flash?: [number, number], has: (term: string) => boolean = () => false): Seg[] {
   const spans: { start: number; end: number; link: NonNullable<Seg["link"]> }[] = [];
   for (const r of [...(b.refs ?? [])].sort((x, y) => x.start - y.start)) {
     if (r.start < (spans[spans.length - 1]?.end ?? 0) || r.end > b.text.length) continue;
@@ -34,10 +79,10 @@ function segments(b: DictBlock, flash?: [number, number]): Seg[] {
   }
   if (b.type === "p") {
     const refs = [...spans];
-    for (const m of b.text.matchAll(SEE)) {
-      const start = m.index!, end = start + m[0].length;
+    for (const { start, end, term } of seeSpans(b.text, has)) {
       if (refs.some((s) => start < s.end && end > s.start)) continue;
-      spans.push({ start, end, link: { kind: "see", term: m[2].trim() } });
+      if (spans.some((s) => start < s.end && end > s.start)) continue;
+      spans.push({ start, end, link: { kind: "see", term } });
     }
     spans.sort((x, y) => x.start - y.start);
   }
@@ -88,9 +133,22 @@ export class DictionaryPanel extends ItemView {
     const index = await this.plugin.store.dictIndex();
     if (!index) return this.go({ kind: "empty" });
     const r = lookup(index, term);
-    if (r.kind === "article") return this.showArticle({ id: r.id });
+    if (r.kind === "article") return this.showArticle({ id: r.id, block: await this.partBlock(index, r.id, term) });
     if (r.kind === "candidates") return this.go({ kind: "candidates", term, ids: r.ids });
     return this.go({ kind: "none", term, suggestions: r.suggestions });
+  }
+
+  /** When the query is a part's own key ("First Isaiah"), the index of that part's heading block. */
+  private async partBlock(index: DictIndex, id: string, term: string): Promise<number | undefined> {
+    const parts = index.parts?.[id];
+    const info = index.articles[id];
+    if (!parts?.length || !info) return undefined;
+    const qs = variants(lookupKey(term));
+    const part = parts.find((p) => [lookupKey(p), lookupKey(`${info.title} ${p}`)].some((k) => qs.includes(k)));
+    if (!part) return undefined;
+    const art = (await this.plugin.store.dictShard(info.shard))?.[id];
+    const i = art?.blocks.findIndex((b) => b.type === "h" && b.level === 1 && b.text === part) ?? -1;
+    return i >= 0 ? i : undefined;
   }
 
   async back(): Promise<void> {
@@ -197,6 +255,12 @@ export class DictionaryPanel extends ItemView {
     if (art.authors.length) head.createDiv({ cls: "catena-dict-authors", text: art.authors.join("; ") });
 
     const blockEls: HTMLElement[] = [];
+    const seen = new Map<string, boolean>();
+    const has = (term: string) => {
+      let r = seen.get(term);
+      if (r === undefined) seen.set(term, (r = lookup(index, term).kind !== "none"));
+      return r;
+    };
     if (art.outline.length) {
       const ol = out.createDiv({ cls: "catena-dict-outline" });
       for (const line of art.outline) {
@@ -219,7 +283,7 @@ export class DictionaryPanel extends ItemView {
         const el = body.createEl(tag);
         blockEls[i] = el;
         const flash: [number, number] | undefined = t.block === i && t.start !== undefined && t.end !== undefined ? [t.start, t.end] : undefined;
-        this.fill(el, segments(b, flash));
+        this.fill(el, segments(b, flash, has));
       });
     }
 

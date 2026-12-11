@@ -15,6 +15,7 @@ const KEY_CASES: [string, string][] = [
   ["Tel-Abib", "tel abib"],
   ["a˓b˒c", "abc"],
   ["a˃b˂c", "a b c"],
+  ["Straße", "straße"],
 ];
 it.each(KEY_CASES)("lookupKey %s", (raw, key) => expect(lookupKey(raw)).toBe(key));
 
@@ -35,6 +36,17 @@ describe("lookup", () => {
   });
   it("leading article", () => expect(lookup(IDX, "the Day of Atonement")).toEqual({ kind: "article", id: "atonement-day-of" }));
   it("candidates", () => expect(lookup(IDX, "Mary")).toEqual({ kind: "candidates", ids: ["mary-person-1", "mary-person-2"] }));
+  it("prototype keys are not entries", () => {
+    for (const t of ["constructor", "toString", "__proto__", "hasOwnProperty"]) expect(lookup(IDX, t).kind).toBe("none");
+  });
+  it("empty id list falls through to the redirect", () => {
+    const idx: DictIndex = { ...IDX, keys: { ...IDX.keys, abagtha: [] }, redirects: { abagtha: "mehuman" } };
+    expect(lookup(idx, "Abagtha")).toEqual({ kind: "article", id: "mehuman-person" });
+  });
+  it("redirect source written into keys with several ids gives candidates", () => {
+    const idx: DictIndex = { ...IDX, keys: { ...IDX.keys, marie: ["mary-person-1", "mehuman-person"] } };
+    expect(lookup(idx, "Marie")).toEqual({ kind: "candidates", ids: ["mary-person-1", "mehuman-person"] });
+  });
   it("none with suggestions", () => expect(lookup(IDX, "Apo")).toEqual({ kind: "none", term: "Apo", suggestions: ["apollos-person"] }));
   it("none falls back to first word", () => {
     const r = lookup(IDX, "Apollos zzz");

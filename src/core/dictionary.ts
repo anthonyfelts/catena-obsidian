@@ -3,7 +3,7 @@ export type DictRef = { start: number; end: number; label: string; target: { boo
 export type DictBlock = { type: "h" | "p"; text: string; level?: number; refs?: DictRef[] };
 export type DictArticle = { title: string; category: string | null; authors: string[]; outline: string[]; blocks: DictBlock[]; bibliography: string[]; stub: boolean; parts: string[] };
 export type DictArticleInfo = { title: string; category: string | null; number: string | null; authors: string[]; shard: string; stub: boolean };
-export type DictIndex = { articles: Record<string, DictArticleInfo>; keys: Record<string, string[]>; redirects: Record<string, string>; parts: Record<string, string[]> };
+export type DictIndex = { articles: Record<string, DictArticleInfo>; keys: Record<string, string[]>; redirects?: Record<string, string>; parts: Record<string, string[]> };
 export type DictCite = { id: string; block: number; start: number; end: number; label: string; snippet: string };
 export type LookupResult =
   | { kind: "article"; id: string }
@@ -18,7 +18,7 @@ export function lookupKey(s: string): string {
     .replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
 }
 
-function variants(q: string): string[] {
+export function variants(q: string): string[] {
   const forms = (x: string) => [x, x.replace(/es$/, ""), x.replace(/s$/, ""), x + "s", x + "es"];
   const out = forms(q);
   const stripped = q.replace(/^(the|an|a) /, "");
@@ -29,8 +29,12 @@ function variants(q: string): string[] {
 export function lookup(index: DictIndex, term: string): LookupResult {
   const q = lookupKey(term);
   for (const v of variants(q)) {
-    const r = index.redirects[v];
-    const ids = index.keys[v] ?? (r !== undefined ? index.keys[r] : undefined);
+    // redirect sources are written into `keys` at import; `redirects` is only a fallback for older data
+    const own = (m: Record<string, unknown> | undefined, k: string) => (m && Object.prototype.hasOwnProperty.call(m, k) ? m[k] : undefined);
+    const direct = own(index.keys, v);
+    const r = own(index.redirects, v);
+    const via = typeof r === "string" ? own(index.keys, r) : undefined;
+    const ids = Array.isArray(direct) && direct.length ? (direct as string[]) : Array.isArray(via) ? (via as string[]) : undefined;
     if (ids && ids.length) return ids.length === 1 ? { kind: "article", id: ids[0] } : { kind: "candidates", ids: [...ids] };
   }
   const suggest = (prefix: string): string[] => {

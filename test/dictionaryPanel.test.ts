@@ -41,15 +41,37 @@ const ART: Record<string, any> = {
   priscilla: { title: "PRISCILLA", category: "PERSON", authors: [], outline: [], blocks: [{ type: "p", text: "Priscilla text." }], bibliography: [], stub: false, parts: [] },
   mary1: { title: "MARY 1", category: "PERSON", authors: [], outline: [], blocks: [{ type: "p", text: "x".repeat(200) }], bibliography: [], stub: false, parts: [] },
   mary2: { title: "MARY 2", category: "PERSON", authors: [], outline: [], blocks: [{ type: "p", text: "Second Mary." }], bibliography: [], stub: false, parts: [] },
+  zion: { title: "ZION", category: "PLACE", authors: [], outline: [], blocks: [{ type: "p", text: "Zion text." }], bibliography: [], stub: false, parts: [] },
+  bethel: { title: "BETHEL", category: "PLACE", authors: [], outline: [], blocks: [{ type: "p", text: "Bethel text." }], bibliography: [], stub: false, parts: [] },
+  mehuman: { title: "MEHUMAN", category: "PERSON", authors: [], outline: [], blocks: [{ type: "p", text: "Mehuman text." }], bibliography: [], stub: false, parts: [] },
+  seer: {
+    title: "SEER", category: null, authors: [], outline: [], bibliography: [], stub: false, parts: [],
+    blocks: [
+      { type: "p", text: "See also MEHUMAN (PERSON). Later (see BETHEL) and See ZION for details. See ZION (PLACE); BETHEL (PLACE)." },
+      { type: "p", text: "See Boling and Wright Joshua AB and See NOWHERE (PLACE)." },
+      { type: "p", text: "See MEHUMAN (PERSON) Gen 1:1 x.", refs: [{ start: 22, end: 29, label: "Gen 1:1", target: { book: "Genesis", chapter: 1, verse: 1 } }] },
+    ],
+  },
+  isaiah: {
+    title: "Isaiah, Book of", category: null, authors: [], outline: [], bibliography: [], stub: false, parts: ["First Isaiah", "Second Isaiah"],
+    blocks: [
+      { type: "p", text: "Intro." },
+      { type: "h", text: "First Isaiah", level: 1 }, { type: "p", text: "One." },
+      { type: "h", text: "Second Isaiah", level: 1 }, { type: "p", text: "Two." },
+    ],
+  },
   stub: { title: "STUBBY", category: null, authors: [], outline: [], blocks: [], bibliography: [], stub: true, parts: [] },
 };
 function setup(opts: { noData?: boolean; delay?: Record<string, number> } = {}) {
   const index = {
     articles: {
       apollos: info("APOLLOS"), priscilla: info("PRISCILLA"), mary1: info("MARY 1"), mary2: info("MARY 2", "a", { number: "2" }), stub: info("STUBBY", "a", { stub: true, category: null }),
+      zion: info("ZION"), bethel: info("BETHEL"), mehuman: info("MEHUMAN"), seer: info("SEER"), isaiah: info("Isaiah, Book of", "a", { category: null }),
     },
-    keys: { apollos: ["apollos"], priscilla: ["priscilla"], "priscilla and aquila": ["priscilla"], mary: ["mary1", "mary2"], stubby: ["stub"], marcus: ["mary1"] },
-    redirects: {}, parts: {},
+    keys: { apollos: ["apollos"], priscilla: ["priscilla"], "priscilla and aquila": ["priscilla"], mary: ["mary1", "mary2"], stubby: ["stub"], marcus: ["mary1"],
+      zion: ["zion"], bethel: ["bethel"], mehuman: ["mehuman"], seer: ["seer"],
+      "isaiah book of": ["isaiah"], "first isaiah": ["isaiah"], "isaiah book of first isaiah": ["isaiah"], "second isaiah": ["isaiah"], "isaiah book of second isaiah": ["isaiah"] },
+    redirects: {}, parts: { isaiah: ["First Isaiah", "Second Isaiah"] },
   };
   const store = {
     dictIndex: async () => (opts.noData ? null : index),
@@ -98,6 +120,43 @@ describe("DictionaryPanel", () => {
     a.click();
     await flush();
     expect(el.querySelector("h3, .catena-dict-title")?.textContent).toContain("PRISCILLA");
+  });
+  it("See links: real shapes link only when they resolve, text stays plain otherwise", async () => {
+    const { panel, el } = setup();
+    await panel.showArticle({ id: "seer" });
+    const links = [...el.querySelectorAll("a.catena-dict-see")].map((a) => a.textContent);
+    expect(links).toEqual(["See also MEHUMAN (PERSON)", "see BETHEL", "See ZION", "See ZION (PLACE)", "BETHEL (PLACE)", "See MEHUMAN (PERSON)"]);
+    const ps = el.querySelectorAll("p");
+    expect(ps[0].textContent).toBe(ART.seer.blocks[0].text);
+    expect(ps[1].querySelector("a")).toBeNull();
+    expect(ps[1].textContent).toBe(ART.seer.blocks[1].text);
+    // the ref wins over the overlapping See span
+    expect(ps[2].querySelectorAll("a.catena-dict-ref").length).toBe(1);
+  });
+  it("See link click looks up the term without its category", async () => {
+    const { panel, el } = setup();
+    await panel.showArticle({ id: "seer" });
+    (el.querySelector("a.catena-dict-see") as HTMLElement).click();
+    await flush();
+    expect(el.querySelector(".catena-dict-title")?.textContent).toContain("MEHUMAN");
+  });
+  it("part lookup opens the parent scrolled to the part, without a flash", async () => {
+    const { panel, el } = setup();
+    const scroll = vi.fn();
+    (Element.prototype as any).scrollIntoView = scroll;
+    for (const q of ["First Isaiah", "Isaiah, Book of: Second Isaiah"]) {
+      scroll.mockClear();
+      await panel.showLookup(q);
+      expect(el.querySelector(".catena-dict-title")?.textContent).toContain("Isaiah, Book of");
+      expect(scroll).toHaveBeenCalledTimes(1);
+      const want = q.endsWith("Second Isaiah") ? "Second Isaiah" : "First Isaiah";
+      expect(scroll.mock.contexts[0]).toBe([...el.querySelectorAll("h4")].find((h) => h.textContent === want));
+      expect(el.querySelector("mark.catena-dict-flash")).toBeNull();
+    }
+    scroll.mockClear();
+    await panel.showLookup("Isaiah, Book of");  // the article's own key does not scroll
+    expect(scroll).not.toHaveBeenCalled();
+    delete (Element.prototype as any).scrollIntoView;
   });
   it("back returns to previous article", async () => {
     const { panel, el } = setup();
