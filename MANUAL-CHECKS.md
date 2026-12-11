@@ -86,3 +86,12 @@
 - Click καί → the "Common word — expand a book to list its verses." note shows and every book is collapsed.
 - A word with no exact BDAG entry lists candidate headwords; clicking one shows that entry in place.
 - Before import, the panel says "Greek data not imported — run import-greek-nt" / "BDAG not imported — run import-lexicon".
+
+## Bible dictionary
+- Before import, *Open Bible dictionary* says "No Bible dictionary imported" and shows the import command.
+- Select "Apollos" in an Acts 18 reader passage → *Look up in Bible dictionary* opens the APOLLOS article (title, category, authors, outline, collapsed Bibliography, footer).
+- Write "Day of Atonement" in a note, select it, run *Look up selection in Bible dictionary* → the article opens.
+- Look up "Mary" → a candidates list (title, category, number, first 120 characters); clicking a row opens it; the back arrow returns to the list. A term with no match shows "No article for '…'" with suggestions.
+- Click a verse reference in an article → the verse panel opens on that verse. Click an outline line → scrolls to that heading.
+- Click a "See …" link → the target article opens; back returns to the previous article.
+- Open Romans 3:21 in the verse panel → *Cited in* lists the ABD article; click it → the panel opens, scrolls to the citing passage and the reference flashes for about 2 s.
