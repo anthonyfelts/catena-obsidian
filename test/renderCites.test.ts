@@ -101,3 +101,85 @@ describe("renderCites dictionary group", () => {
     expect(btn()).toBeNull();
   });
 });
+
+describe("renderCites collapsible sources", () => {
+  const twoSources = () => ({
+    cites: new Map([["k", Array.from({ length: 3 }, (_, i) => ({ bookId: "a", ref: { label: `r${i}`, confidence: "named", snippet: "", start: {} } }))]]),
+    titles: new Map([["a", "Book A"]]),
+    dict: new Map([["k", [dc(1), dc(2)]]]),
+    dictTitle: "ABD",
+  }) as any;
+  const pluginWith = (collapsed: string[]) => ({ settings: { collapsedSources: collapsed }, saveSettings: vi.fn(async () => {}) }) as any;
+  const groups = (panel: HTMLElement) => [...panel.querySelectorAll<HTMLElement>(".catena-sp-group")];
+
+  it("every group shows its count and starts expanded", () => {
+    const panel = document.createElement("div");
+    renderCites(pluginWith([]), panel, twoSources(), "k");
+    expect(groups(panel).map((g) => g.querySelector(".catena-sp-group-count")!.textContent)).toEqual(["(3)", "(2)"]);
+    expect(groups(panel).map((g) => g.classList.contains("is-collapsed"))).toEqual([false, false]);
+    expect(panel.querySelectorAll(".catena-sp-cite").length).toBe(5);
+  });
+
+  it("a remembered source renders collapsed with no items", () => {
+    const panel = document.createElement("div");
+    renderCites(pluginWith(["dictionary"]), panel, twoSources(), "k");
+    const [book, dict] = groups(panel);
+    expect(book.classList.contains("is-collapsed")).toBe(false);
+    expect(dict.classList.contains("is-collapsed")).toBe(true);
+    expect(dict.querySelector(".catena-sp-group-head")!.getAttribute("aria-expanded")).toBe("false");
+    expect(dict.querySelectorAll(".catena-sp-cite").length).toBe(0);
+    expect(book.querySelectorAll(".catena-sp-cite").length).toBe(3);
+  });
+
+  it("clicking a header collapses it and remembers the source", () => {
+    const plugin = pluginWith([]);
+    const panel = document.createElement("div");
+    renderCites(plugin, panel, twoSources(), "k");
+    const book = groups(panel)[0];
+    book.querySelector<HTMLElement>(".catena-sp-group-head")!.click();
+    expect(book.classList.contains("is-collapsed")).toBe(true);
+    expect(book.querySelector<HTMLElement>(".catena-sp-group-body")!.hidden).toBe(true);
+    expect(plugin.settings.collapsedSources).toEqual(["book:a"]);
+    expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+    const next = document.createElement("div");
+    renderCites(plugin, next, twoSources(), "k");
+    expect(groups(next)[0].classList.contains("is-collapsed")).toBe(true);
+  });
+
+  it("expanding a collapsed source draws its first page and forgets it", () => {
+    const plugin = pluginWith(["dictionary", "book:other"]);
+    const data = twoSources();
+    data.dict = new Map([["k", Array.from({ length: 25 }, (_, i) => dc(i))]]);
+    const panel = document.createElement("div");
+    renderCites(plugin, panel, data, "k");
+    const dict = groups(panel)[1];
+    dict.querySelector<HTMLElement>(".catena-sp-group-head")!.click();
+    expect(dict.classList.contains("is-collapsed")).toBe(false);
+    expect(dict.querySelectorAll(".catena-sp-cite").length).toBe(20);
+    expect(dict.querySelector(".catena-sp-more")!.textContent).toBe("Show more (5)");
+    expect(plugin.settings.collapsedSources).toEqual(["book:other"]);
+    dict.querySelector<HTMLElement>(".catena-sp-group-head")!.click();
+    dict.querySelector<HTMLElement>(".catena-sp-group-head")!.click();
+    expect(dict.querySelectorAll(".catena-sp-cite").length).toBe(20);
+  });
+
+  it("Enter and Space on the header toggle it", () => {
+    const panel = document.createElement("div");
+    renderCites(pluginWith([]), panel, twoSources(), "k");
+    const head = groups(panel)[0].querySelector<HTMLElement>(".catena-sp-group-head")!;
+    expect(head.getAttribute("role")).toBe("button");
+    expect(head.getAttribute("tabindex")).toBe("0");
+    head.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    expect(head.getAttribute("aria-expanded")).toBe("false");
+    head.dispatchEvent(new KeyboardEvent("keydown", { key: " " }));
+    expect(head.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("works without settings (nothing collapsed, toggling still works)", () => {
+    const panel = document.createElement("div");
+    renderCites({} as any, panel, twoSources(), "k");
+    const head = groups(panel)[0].querySelector<HTMLElement>(".catena-sp-group-head")!;
+    head.click();
+    expect(groups(panel)[0].classList.contains("is-collapsed")).toBe(true);
+  });
+});

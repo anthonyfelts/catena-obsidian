@@ -40,4 +40,6 @@ KOReader colour -> Catena colour: yellow, orange, gray -> yellow; green, olive -
 
 Import the Anchor Bible Dictionary from your own licensed PDF with `cd tools && .venv/bin/python -m catena_tools import-dictionary "../library/dictionaries/<file>.pdf" --id abd --title "Anchor Bible Dictionary"` (never bundled; the plugin writes nothing to the vault). Look things up with the command *Catena: Open Bible dictionary* (type a term, Enter), by selecting text in the reader or a note and choosing *Look up in Bible dictionary* (or the command *Look up selection in Bible dictionary*), and from a verse's *Cited in* list. Verse references in articles open the verse panel; "See …" cross-references open the target article; the back arrow returns to the previous view.
 
+Click a source's header in *Cited in* to fold it; Catena remembers it, so that source stays folded on every verse (verse panel and study pages) until you unfold it.
+
 The Anchor Bible Dictionary, ed. David Noel Freedman (Doubleday, 1992).

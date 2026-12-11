@@ -149,6 +149,12 @@
 .catena-sp-panel { margin: var(--size-4-1) 0 var(--size-4-2); padding-left: var(--size-4-3); border-left: 2px solid var(--background-modifier-border); }
 .catena-sp-item { margin: var(--size-4-1) 0; }
 .catena-sp-group-title { font-weight: var(--font-semibold); color: var(--text-normal); }
+.catena-sp-group-head { display: flex; align-items: baseline; gap: 0.35em; cursor: pointer; user-select: none; border-radius: var(--radius-s); }
+.catena-sp-group-head:hover .catena-sp-group-title { color: var(--text-accent); }
+.catena-sp-group-head:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 1px; }
+.catena-sp-group-chevron::before { content: "▾"; display: inline-block; width: 0.8em; color: var(--text-muted); transition: transform 0.1s ease; }
+.catena-sp-group.is-collapsed .catena-sp-group-chevron::before { transform: rotate(-90deg); }
+.catena-sp-group-count { color: var(--text-muted); font-size: var(--font-ui-smaller); }
 .catena-sp-cite.is-guessed .catena-sp-cite-label { font-style: italic; text-decoration: underline dotted; }
 .catena-sp-guess { color: var(--text-faint); }
 .catena-sp-snippet, .catena-sp-meta { color: var(--text-muted); }
