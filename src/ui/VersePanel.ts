@@ -9,6 +9,7 @@ import type { Ref } from "../core/types";
 import { refsInSpine, verseAtLine } from "../core/versePanel";
 import { cachedSectionVerses, parseVerseKey, verseAtPoint, verseKey } from "../core/verses";
 import { openStudyPage } from "./bibleNav";
+import { renderGreekLine } from "./greekLine";
 import { ReaderView } from "./ReaderView";
 import { pageData, renderCites, renderHighlights, renderNotes, renderXrefs } from "./verseSections";
 
@@ -161,6 +162,12 @@ export class VersePanel extends ItemView {
     await renderNotes(this.plugin, section("Study notes", notes.length), data, key);
     const xrefs = data.xrefs[key] ?? [];
     renderXrefs(this.plugin, "", section("Cross-references", xrefs.length), data, key);
+    const greek = createDiv();
+    if (await renderGreekLine(this.plugin, greek, key, { label: false })) {
+      const s = out.createDiv({ cls: "catena-vp-section" });
+      s.createDiv({ cls: "catena-vp-section-title", text: "NA28" });
+      s.createDiv({ cls: "catena-sp-panel" }).append(...Array.from(greek.childNodes));
+    }
     const cites = data.cites.get(key) ?? [];
     renderCites(this.plugin, section("Cited in", cites.length), data, key);
     const backlinks = this.plugin.linkIndex.forVerse(noteName(v.book, v.chapter), v.verse);

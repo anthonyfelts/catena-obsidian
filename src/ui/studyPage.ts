@@ -2,6 +2,7 @@
  * Study-page sections: a collapsed row under each verse of a `type: study-page` note, rendered live
  * in Reading view from the indexes. Pure DOM on the rendered preview; never reads or writes the file.
  */
+import { renderGreekLine } from "./greekLine";
 import { MarkdownRenderChild } from "obsidian";
 import type CatenaPlugin from "../main";
 import { compareLines, isFirstContentSection, verseOfSectionInfo, verseRowCounts } from "../core/studyRows";
@@ -187,4 +188,6 @@ async function renderCompare(plugin: CatenaPlugin, panel: HTMLElement, key: stri
     line.createSpan({ text: `${l.label}: `, cls: "catena-sp-compare-label" });
     line.createSpan({ text: l.text });
   }
+  const greek = panel.createDiv({ cls: "catena-sp-item" });
+  if (!(await renderGreekLine(plugin, greek, key))) greek.remove();
 }

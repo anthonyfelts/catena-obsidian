@@ -167,3 +167,7 @@
 .catena-vp-ref { margin-bottom: var(--size-4-2); }
 /* Live Preview: the rows are block widgets under the verse line, so no negative pull-up */
 .markdown-source-view .catena-sp-row { margin-top: 0; }
+
+.catena-greek-word { text-decoration: none; cursor: pointer; color: inherit; }
+.catena-greek-word:hover { text-decoration: underline; }
+.catena-greek-word.is-emphasized { font-weight: var(--font-bold); }

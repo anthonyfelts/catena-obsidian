@@ -14,6 +14,8 @@ export interface CatenaSettings {
   readerFlow: "scrolled" | "paginated";
   /** Per-verse study-page rows in Live Preview (display only). */
   liveRows: boolean;
+  /** NA28 Greek line in Compare and the verse panel. */
+  showGreek: boolean;
 }
 
 export const DEFAULT_SETTINGS: CatenaSettings = {
@@ -30,6 +32,7 @@ export const DEFAULT_SETTINGS: CatenaSettings = {
   readerFlow: "scrolled",
   lastHighlightColor: "yellow",
   liveRows: true,
+  showGreek: true,
 };
 
 export function mergeSettings(saved: Partial<CatenaSettings> | null | undefined): CatenaSettings {
@@ -120,6 +123,16 @@ export class CatenaSettingTab extends PluginSettingTab {
           s.liveRows = v;
           await this.plugin.saveSettings();
           this.plugin.refreshLiveRows();
+        }),
+      );
+
+    new Setting(containerEl)
+      .setName("Show Greek line (NA28)")
+      .setDesc("Show the clickable Greek text under Compare and in the verse panel (New Testament, once imported). Applies on next render.")
+      .addToggle((t) =>
+        t.setValue(s.showGreek).onChange(async (v) => {
+          s.showGreek = v;
+          await this.plugin.saveSettings();
         }),
       );
 

@@ -32,6 +32,7 @@ function setup(opts: { open?: Set<any>; onToggle?: any; lazy?: boolean } = {}) {
   const off = vi.fn();
   const plugin = {
     highlights: { forVerse: () => [], onChange: vi.fn(() => off) },
+    settings: { showGreek: false },
     store: { translations: async () => [], versemap: async () => undefined },
   } as any;
   const cites = [{ bookId: "a", ref: { label: "r0", confidence: "named", snippet: "", start: {} } }];
