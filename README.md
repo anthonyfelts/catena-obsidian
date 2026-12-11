@@ -24,7 +24,7 @@ Command *Catena: Import from Kindle* (desktop only) reads KOReader sidecars (`do
 
 ## Greek
 
-Import the NA28 Greek text (lemmas, morphology) with `cd tools && .venv/bin/python -m catena_tools import-greek-nt <TAGNT files>…` (flags: `--translation nasb2020`, `--vault`; `--vault` defaults to the project's `logos-vault` vault). Then add BDAG with `cd tools && .venv/bin/python -m catena_tools import-lexicon <bdag.html>` (from your own licensed copy; never bundled). Run import-greek-nt first: import-lexicon uses its lemmas for matching. Clicking a word in the NA28 line (Compare, verse panel) opens the Word panel: parsing, BDAG entry and other New Testament uses. The command *Catena: Open Word panel* opens it directly.
+Import the NA28 Greek text (lemmas, morphology) from the Catena project folder (`logos-vault/`) with `cd tools && .venv/bin/python -m catena_tools import-greek-nt <TAGNT files>…` (flags: `--translation nasb2020`, `--vault`; `--vault` defaults to the project's `logos-vault` vault). Then add BDAG with `cd tools && .venv/bin/python -m catena_tools import-lexicon <bdag.html>` (from your own licensed copy; never bundled). Run import-greek-nt first: import-lexicon uses its lemmas for matching. Clicking a word in the NA28 line (Compare, verse panel) opens the Word panel: parsing, BDAG entry and other New Testament uses. The command *Catena: Open Word panel* opens it directly.
 
 Greek data: STEP Bible (stepbible.org), CC BY 4.0.
 

@@ -39,7 +39,7 @@ function setup(over: { chapter?: unknown; bdag?: boolean; count?: number } = {})
     [key]: lem("πτωχός", over.count ?? 3, [["Matthew 5:3", 2], ["Luke 6:20", 0], ["Luke 7:22", 0]]),
     [key2]: lem("μακάριος", 1, [["Matthew 5:3", 0]]),
   };
-  const bdag = { [normalize("πτωχός")]: [{ headword: "πτωχός, ή, όν", html: '<div><span class="catena-bdag-hw">BDAGBODY</span></div>' }] };
+  const bdag = { [normalize("πτωχός")]: [{ headword: "πτωχός, ή, όν", html: '<div><span class="catena-bdag-hw">πτωχός, ή, όν</span> BDAGBODY</div>' }] };
   const store = {
     greekChapter: async (b: string, c: number) => (over.chapter !== undefined ? over.chapter : b === "Matthew" && c === 5 ? CHAPTER : b === "Luke" ? { "20": [w("x", "πτωχός")], "22": [w("y", "z"), w("q", "πτωχός")] } : null),
     lemmaShard: async () => lemmas,
@@ -115,6 +115,23 @@ describe("WordPanel", () => {
     (el.querySelector(".catena-wp-back") as HTMLElement).click();
     await flush();
     expect(el.querySelector(".catena-wp-header")?.textContent).toContain("πτωχός");
+  });
+  it("shows each BDAG headword once", async () => {
+    const { panel, el } = setup();
+    await panel.setWord({ key: "Matthew 5:3", index: 2 });
+    expect(el.querySelectorAll(".catena-wp-headword").length).toBe(0);
+    expect(el.textContent!.split("πτωχός, ή, όν").length - 1).toBe(1);
+    expect(el.querySelectorAll(".catena-bdag-hw").length).toBe(1);
+  });
+  it("keeps the back button when loading the word fails", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { panel, el } = setup();
+    await panel.setWord({ key: "Matthew 5:3", index: 2 });
+    (panel as any).plugin.store.greekChapter = async () => { throw new Error("boom"); };
+    await panel.setWord({ key: "Matthew 5:3", index: 0 });
+    expect(el.textContent).toContain("Could not load this word.");
+    expect(el.querySelector(".catena-wp-back")).not.toBeNull();
+    err.mockRestore();
   });
   it("reports missing Greek data", async () => {
     const { panel, el } = setup({ chapter: null });

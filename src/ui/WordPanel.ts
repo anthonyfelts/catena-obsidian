@@ -64,6 +64,7 @@ export class WordPanel extends ItemView {
     } catch (e) {
       console.error("Catena word panel:", e);
       out.replaceChildren();
+      this.addBack(out);
       out.createDiv({ cls: "catena-vp-none", text: "Could not load this word." });
     }
     if (token !== this.token) return;
@@ -76,10 +77,7 @@ export class WordPanel extends ItemView {
     const v = parseVerseKey(ref.key);
     const chapter = v ? await store.greekChapter(v.book, v.chapter) : null;
     const word = v && chapter ? chapter[String(v.verse)]?.[ref.index] : undefined;
-    if (this.history.length) {
-      const back = out.createEl("button", { cls: "catena-wp-back", text: "←", attr: { "aria-label": "Back" } });
-      back.onclick = () => void this.back().catch(console.error);
-    }
+    this.addBack(out);
     if (!word) {
       out.createDiv({ cls: "catena-vp-none", text: "Greek data not imported — run import-greek-nt" });
       return;
@@ -115,6 +113,12 @@ export class WordPanel extends ItemView {
       }
     }
     out.createDiv({ cls: "catena-wp-footer", text: FOOTER });
+  }
+
+  private addBack(out: HTMLElement): void {
+    if (!this.history.length) return;
+    const back = out.createEl("button", { cls: "catena-wp-back", text: "←", attr: { "aria-label": "Back" } });
+    back.onclick = () => void this.back().catch(console.error);
   }
 
   private renderHeader(out: HTMLElement, w: GreekWord, info: LemmaInfo | null): void {
@@ -167,7 +171,7 @@ export class WordPanel extends ItemView {
   private showEntries(body: HTMLElement, entries: BdagEntry[]): void {
     for (const e of entries) {
       const box = body.createDiv({ cls: "catena-wp-bdag-entry" });
-      box.createDiv({ cls: "catena-wp-headword", text: e.headword });
+      if (!e.html.includes("catena-bdag-hw")) box.createDiv({ cls: "catena-wp-headword", text: e.headword });
       buildBdagDom(e.html, box);
     }
   }

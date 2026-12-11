@@ -70,6 +70,16 @@ describe("renderGreekLine", () => {
     err.mockRestore();
   });
 
+  it("returns false and logs when the chapter read fails", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { plugin, parent } = setup();
+    plugin.store.greekChapter = vi.fn(async () => { throw new Error("corrupt"); });
+    expect(await renderGreekLine(plugin, parent, "Matthew 5:3")).toBe(false);
+    expect(parent.childNodes.length).toBe(0);
+    expect(err).toHaveBeenCalled();
+    err.mockRestore();
+  });
+
   it("returns false when showGreek is off", async () => {
     const { plugin, parent } = setup({ show: false });
     expect(await renderGreekLine(plugin, parent, "Matthew 5:3")).toBe(false);

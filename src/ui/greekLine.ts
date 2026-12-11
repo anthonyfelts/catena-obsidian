@@ -23,7 +23,13 @@ export async function renderGreekLine(
   if (!v) return false;
   const bi = BOOKS.indexOf(v.book);
   if (bi < 0 || bi < BOOKS.indexOf("Matthew")) return false;
-  const chapter = await plugin.store.greekChapter(v.book, v.chapter);
+  let chapter;
+  try {
+    chapter = await plugin.store.greekChapter(v.book, v.chapter);
+  } catch (e) {
+    console.error("Catena Greek line:", e);
+    return false;
+  }
   if (!chapter) return false;
   const words = chapter[String(v.verse)] ?? [];
   const line = parent.createDiv({ cls: "catena-greek-line" });
