@@ -11,6 +11,8 @@ import { HighlightIndex } from "./core/highlightIndex";
 import { registerStudyPage } from "./ui/studyPage";
 import { liveRowsExtension, refreshLiveRows } from "./ui/liveRows";
 import { LinkIndex } from "./core/versePanel";
+import { greekWordActions } from "./ui/greekLine";
+import { revealWordPanel, WordPanel, VIEW_TYPE_WORD_PANEL } from "./ui/WordPanel";
 import { revealVersePanel, studyCursorExtension, VersePanel, VIEW_TYPE_VERSE_PANEL } from "./ui/VersePanel";
 import { OpenBookModal, OrphanedHighlightsModal, openInsertVerse } from "./ui/modals";
 import type { FingerprintCache } from "./core/koreader";
@@ -47,6 +49,7 @@ export default class CatenaPlugin extends Plugin {
     delete verseMenuActions.highlight;
     delete verseMenuActions.highlightNote;
     delete verseMenuActions.studyNotes;
+    delete greekWordActions.click;
   }
 
   async onload(): Promise<void> {
@@ -61,6 +64,9 @@ export default class CatenaPlugin extends Plugin {
     this.registerView(VIEW_TYPE_VERSE_PANEL, (leaf) => new VersePanel(leaf, this));
     this.registerEditorExtension(studyCursorExtension(this));
     this.registerEditorExtension(liveRowsExtension(this));
+    this.registerView(VIEW_TYPE_WORD_PANEL, (leaf) => new WordPanel(leaf, this));
+    this.addCommand({ id: "open-word-panel", name: "Open Word panel", callback: () => void revealWordPanel(this).catch(console.error) });
+    greekWordActions.click = (p, w) => void revealWordPanel(p, w).catch(console.error);
     this.addCommand({ id: "open-verse-panel", name: "Open verse panel", callback: () => void revealVersePanel(this).catch(console.error) });
     verseMenuActions.studyNotes = (ctx) => revealVersePanel(this, ctx.key);
     this.registerHoverLinkSource("catena", { display: "Catena reader", defaultMod: false });

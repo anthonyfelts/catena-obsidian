@@ -2,6 +2,7 @@ import type {
   BookInfo, CitesFile, OverridesFile, RefsFile, Settings, StudyNote, StudyNotesFile,
   VerseEntry, VerseMap, XrefsFile,
 } from "./types";
+import type { BdagEntry, BdagIndex, GreekChapter, LemmaInfo } from "./greek";
 import { FM_RE, KINDLE_RE, NOTES_RE } from "./noteStructure";
 
 export interface VaultIO {
@@ -168,6 +169,30 @@ export class Store {
       if (!(await this.io.exists(p))) return { overrides: [] };
       return JSON.parse(await this.io.read(p)) as OverridesFile;
     });
+  }
+
+  /** JSON file cached like `json`, or null when it does not exist. */
+  private jsonOrNull<T>(path: string): Promise<T | null> {
+    return this.cached(path, async () => {
+      if (!(await this.io.exists(path))) return null;
+      return JSON.parse(await this.io.read(path)) as T;
+    });
+  }
+
+  greekChapter(book: string, chapter: number): Promise<GreekChapter | null> {
+    return this.jsonOrNull<GreekChapter>(`_system/greek/tagnt/chapters/${book}/${chapter}.json`);
+  }
+
+  lemmaShard(shard: string): Promise<Record<string, LemmaInfo> | null> {
+    return this.jsonOrNull<Record<string, LemmaInfo>>(`_system/greek/tagnt/lemmas/${shard}.json`);
+  }
+
+  bdagIndex(): Promise<BdagIndex | null> {
+    return this.jsonOrNull<BdagIndex>("_system/lexicons/bdag/index.json");
+  }
+
+  bdagShard(shard: string): Promise<Record<string, BdagEntry[]> | null> {
+    return this.jsonOrNull<Record<string, BdagEntry[]>>(`_system/lexicons/bdag/entries/${shard}.json`);
   }
 
   private async mergeAcrossBibles<F, V>(

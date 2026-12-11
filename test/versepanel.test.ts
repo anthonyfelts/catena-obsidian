@@ -1,4 +1,20 @@
-import { describe, expect, it } from "vitest";
+// @vitest-environment jsdom
+import { beforeAll, describe, expect, it, vi } from "vitest";
+
+vi.mock("obsidian", () => ({
+  ItemView: class { contentEl = document.createElement("div"); constructor(public leaf: unknown) {} },
+  MarkdownView: class {}, TFile: class {}, WorkspaceLeaf: class {},
+  debounce: (f: () => void) => Object.assign(f, { cancel() {} }),
+  editorInfoField: {}, Notice: class {}, MarkdownRenderChild: class {},
+}));
+vi.mock("@codemirror/view", () => ({ EditorView: { updateListener: { of: (f: unknown) => f } } }));
+vi.mock("../src/ui/ReaderView", () => ({ ReaderView: class {}, openReader: vi.fn() }));
+vi.mock("../src/ui/bibleNav", () => ({ openStudyPage: vi.fn() }));
+vi.mock("../src/ui/verseSections", () => ({
+  pageData: async () => ({ notes: {}, xrefs: {}, cites: new Map() }),
+  renderCites: vi.fn(), renderHighlights: vi.fn(), renderNotes: vi.fn(), renderXrefs: vi.fn(),
+}));
+import { VersePanel } from "../src/ui/VersePanel";
 import { backlinksForVerse, LinkIndex, page, verseAtLine, refsInSpine, groupCitesByBook } from "../src/core/versePanel";
 
 const L = (...links: string[]) => links.map((link) => ({ link }));
@@ -111,5 +127,45 @@ describe("case-insensitive links and exact emits", () => {
     ix.delete("a.md"); expect(n).toBe(3);
     off();
     ix.set("b.md", L("Romans 8#^v1"), false); expect(n).toBe(3);
+  });
+});
+
+describe("VersePanel NA28 section", () => {
+  beforeAll(() => {
+    const P = HTMLElement.prototype as any;
+    P.createEl = function (tag: string, o: { text?: string; cls?: string; attr?: Record<string, string> } = {}) {
+      const el = document.createElement(tag);
+      if (o.text) el.textContent = o.text;
+      if (o.cls) el.className = o.cls;
+      for (const [k, v] of Object.entries(o.attr ?? {})) el.setAttribute(k, v);
+      this.appendChild(el);
+      return el;
+    };
+    P.createDiv = function (o?: object) { return this.createEl("div", o); };
+    P.createSpan = function (o?: object) { return this.createEl("span", o); };
+    P.addClass = function (c: string) { this.classList.add(c); };
+    P.appendText = function (t: string) { this.appendChild(document.createTextNode(t)); };
+    (globalThis as any).createDiv = () => document.createElement("div");
+  });
+  const word = { surface: "Μακάριοι", translit: "", clean: "", lemma: "μακάριος", strongs: "", morph: "", gloss: "" };
+  async function titles(key: string): Promise<string[]> {
+    const plugin = {
+      settings: { showGreek: true },
+      highlights: { forVerse: () => [] },
+      linkIndex: { forVerse: () => [] },
+      store: { greekChapter: async (b: string) => (b === "Matthew" ? { "3": [word] } : null) },
+    } as any;
+    const panel: any = new VersePanel({} as any, plugin);
+    const out = document.createElement("div");
+    await panel.renderVerse(out, key);
+    return Array.from(out.querySelectorAll(".catena-vp-section-title")).map((e) => e.textContent!);
+  }
+  it("shows NA28 above Cited in for an NT verse", async () => {
+    const t = await titles("Matthew 5:3");
+    expect(t).toContain("NA28");
+    expect(t.indexOf("NA28")).toBeLessThan(t.indexOf("Cited in (0)"));
+  });
+  it("has no NA28 section for an OT verse", async () => {
+    expect(await titles("Genesis 1:1")).not.toContain("NA28");
   });
 });

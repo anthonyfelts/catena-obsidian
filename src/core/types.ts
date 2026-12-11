@@ -46,6 +46,7 @@ export type Manifest = {
   imported_at: string;
   regions?: Record<string, string>;
   skipped?: string[];
+  sources?: { path: string; sha256: string }[];
 };
 export type BookInfo = {
   bookId: string;

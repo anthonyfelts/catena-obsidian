@@ -77,3 +77,12 @@
 - In a Bible, click a highlighted verse → the menu has *Delete highlight: …* for each highlight there. Overlapping highlights in a book: right-click lists open and delete items for each.
 - Put a deleted note back from the trash → the highlight reappears.
 - Kindle: delete an imported highlight in Obsidian, re-import → not created again, report shows "Skipped (deleted in Obsidian)"; Settings → Catena → Deleted Kindle highlights → Reset, re-import → it returns.
+
+## Greek
+- Matthew 5:3 shows an NA28 line in Reading view, in Live Preview study-page rows, and in the verse panel when opened from the NASB reader.
+- Click πτωχοὶ → the Word panel opens in the right sidebar showing πτωχός with its parsing, BDAG entry and about 34 other uses (the first book expanded, each verse with the clicked word emphasised).
+- Click a verse key in the list → the study page opens at that verse; click another word in the panel's Greek line → the back arrow appears and returns to the previous word.
+- An OT chapter (e.g. Genesis 1) has no NA28 line.
+- Click καί → the "Common word — expand a book to list its verses." note shows and every book is collapsed.
+- A word with no exact BDAG entry lists candidate headwords; clicking one shows that entry in place.
+- Before import, the panel says "Greek data not imported — run import-greek-nt" / "BDAG not imported — run import-lexicon".

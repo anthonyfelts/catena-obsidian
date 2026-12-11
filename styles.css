@@ -167,3 +167,27 @@
 .catena-vp-ref { margin-bottom: var(--size-4-2); }
 /* Live Preview: the rows are block widgets under the verse line, so no negative pull-up */
 .markdown-source-view .catena-sp-row { margin-top: 0; }
+
+.catena-greek-word { text-decoration: none; cursor: pointer; color: inherit; }
+.catena-greek-word:hover { text-decoration: underline; }
+.catena-greek-word.is-emphasized { font-weight: var(--font-bold); }
+
+/* Word panel */
+.catena-wp { padding: 8px 12px; }
+.catena-wp-back { margin-bottom: 6px; }
+.catena-wp-surface { font-size: 1.8em; line-height: 1.2; }
+.catena-wp-lemma { font-weight: var(--font-semibold); }
+.catena-wp-code { color: var(--text-faint); font-family: var(--font-monospace); font-size: 0.85em; }
+.catena-wp-strongs, .catena-wp-context { color: var(--text-muted); }
+.catena-wp-headword { font-weight: var(--font-bold); }
+.catena-wp-bdag-entry { margin: 6px 0; }
+.catena-bdag-hw { font-weight: var(--font-bold); }
+.catena-bdag-pp { color: var(--text-muted); }
+.catena-bdag-sense { font-weight: var(--font-bold); color: var(--text-accent); }
+.catena-bdag-greek { font-style: normal; }
+.catena-bdag-gloss { font-weight: var(--font-semibold); }
+.catena-wp-candidate { margin-right: 8px; cursor: pointer; }
+.catena-wp-book > summary { cursor: pointer; }
+.catena-wp-occ { margin: 6px 0 6px 12px; }
+.catena-wp-text { color: var(--text-muted); }
+.catena-wp-footer { margin-top: 16px; font-size: var(--font-ui-smaller); color: var(--text-faint); }
