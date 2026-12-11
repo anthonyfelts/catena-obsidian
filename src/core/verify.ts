@@ -54,8 +54,8 @@ async function contentUnchanged(bytes: ArrayBuffer, fingerprint: string | undefi
 export async function verifyVault(io: VaultIO, opts: VerifyOptions = {}): Promise<VerifyResult> {
   const out: VerifyResult = { checked: { sources: 0, copies: 0, regions: 0 }, mismatches: [], notes: [] };
   const manifests: string[] = [];
-  for (const kind of ["bibles", "books"]) {
-    const entries = (await io.list(`_system/${kind}`)).map(baseName).sort();
+  for (const kind of ["bibles", "books", "greek", "lexicons"]) {
+    const entries = (await io.list(`_system/${kind}`).catch(() => [] as string[])).map(baseName).sort();
     for (const name of entries) {
       const p = `_system/${kind}/${name}/manifest.json`;
       if (await io.exists(p)) manifests.push(p);
@@ -85,6 +85,23 @@ export async function verifyVault(io: VaultIO, opts: VerifyOptions = {}): Promis
         if (actual !== expected) {
           if (await contentUnchanged(bytes, m.content_fingerprint)) out.notes.push({ kind: "source-metadata", path: m.source });
           else out.mismatches.push({ kind: "source", path: m.source, expected, actual });
+        }
+      }
+    }
+
+    if (opts.readExternal) {
+      for (const src of m.sources ?? []) {
+        out.checked.sources++;
+        let bytes: ArrayBuffer | null = null;
+        try {
+          bytes = await opts.readExternal(joinAbs(opts.projectRoot ?? "", src.path));
+        } catch {
+          bytes = null;
+        }
+        if (!bytes) out.mismatches.push({ kind: "missing", path: src.path, expected: src.sha256, actual: null });
+        else {
+          const actual = await sha256Hex(bytes);
+          if (actual !== src.sha256) out.mismatches.push({ kind: "source", path: src.path, expected: src.sha256, actual });
         }
       }
     }

@@ -215,4 +215,17 @@ describe("createBaseOnce", () => {
     expect(ALL_HIGHLIGHTS_BASE_TEXT).toContain('note.type == "highlight"');
     expect(ALL_HIGHLIGHTS_BASE_TEXT).toContain("- note.book");
   });
+  it("checks manifest sources[] (greek/lexicons)", async () => {
+    const e = await env();
+    const sha = await sha256Hex(epubBuf);
+    e.vault["_system/greek/tagnt/manifest.json"] = JSON.stringify({ sources: [{ path: "library/a.epub", sha256: sha }, { path: "library/b.epub", sha256: "bad" }, { path: "library/gone.epub", sha256: sha }] });
+    e.ext["/proj/library/a.epub"] = epubBuf;
+    e.ext["/proj/library/b.epub"] = epubBuf;
+    const r = await verifyVault(e.io, opts(e));
+    expect(r.checked.sources).toBe(4);
+    expect(r.mismatches).toEqual([
+      { kind: "source", path: "library/b.epub", expected: "bad", actual: sha },
+      { kind: "missing", path: "library/gone.epub", expected: sha, actual: null },
+    ]);
+  });
 });
