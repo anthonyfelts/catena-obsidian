@@ -13,7 +13,7 @@ import { liveRowsExtension, refreshLiveRows } from "./ui/liveRows";
 import { LinkIndex } from "./core/versePanel";
 import { greekWordActions } from "./ui/greekLine";
 import { DictionaryPanel, dictActions, revealDictionaryPanel, VIEW_TYPE_DICTIONARY_PANEL } from "./ui/DictionaryPanel";
-import { addLookupItem, hasDictionary, lookupCheckCallback } from "./ui/dictLookup";
+import { addLookupItem, dictRefresher, hasDictionary, lookupCheckCallback } from "./ui/dictLookup";
 import { revealWordPanel, WordPanel, VIEW_TYPE_WORD_PANEL } from "./ui/WordPanel";
 import { revealVersePanel, studyCursorExtension, VersePanel, VIEW_TYPE_VERSE_PANEL } from "./ui/VersePanel";
 import { OpenBookModal, OrphanedHighlightsModal, openInsertVerse } from "./ui/modals";
@@ -77,12 +77,7 @@ export default class CatenaPlugin extends Plugin {
     this.addCommand({ id: "lookup-dictionary", name: "Look up selection in Bible dictionary", checkCallback: lookupCheckCallback(this) });
     this.registerEvent(this.app.workspace.on("editor-menu", (menu, editor) => addLookupItem(menu, this, editor.getSelection())));
     // dictAvailable is cached for synchronous menus; refresh at load and whenever the store version moves.
-    let dictVersion = -1;
-    const refreshDict = () => {
-      if (this.store.version === dictVersion) return;
-      dictVersion = this.store.version;
-      void hasDictionary(this).catch(console.error);
-    };
+    const refreshDict = dictRefresher(this);
     this.app.workspace.onLayoutReady(refreshDict);
     this.registerEvent(this.app.workspace.on("active-leaf-change", refreshDict));
     dictActions.verse = (p, key) => void revealVersePanel(p, key).catch(console.error);
@@ -185,6 +180,7 @@ export default class CatenaPlugin extends Plugin {
         for (const p of [file.path, oldPath]) {
           if (p && (p.startsWith("_system/") || p.startsWith("Books/"))) this.store.invalidate(p);
         }
+        refreshDict();
       };
       this.registerEvent(this.app.vault.on("modify", (f) => touch(f)));
       this.registerEvent(this.app.vault.on("create", (f) => touch(f)));

@@ -52,3 +52,13 @@ export function lookupCheckCallback(plugin: CatenaPlugin) {
     return true;
   };
 }
+
+/** A refresh function for plugin.dictAvailable that does nothing while store.version is unchanged. */
+export function dictRefresher(plugin: CatenaPlugin): () => void {
+  let seen = -1;
+  return () => {
+    if (plugin.store.version === seen) return;
+    seen = plugin.store.version;
+    void hasDictionary(plugin).catch(console.error);
+  };
+}

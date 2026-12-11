@@ -7,7 +7,7 @@ vi.mock("../src/ui/ReaderView", () => ({ ReaderView: class ReaderView {} }));
 vi.mock("../src/ui/DictionaryPanel", () => ({ revealDictionaryPanel: reveal }));
 import { MarkdownView } from "obsidian";
 import { ReaderView } from "../src/ui/ReaderView";
-import { addLookupItem, hasDictionary, lookupCheckCallback, selectionTerm } from "../src/ui/dictLookup";
+import { addLookupItem, dictRefresher, hasDictionary, lookupCheckCallback, selectionTerm } from "../src/ui/dictLookup";
 
 afterEach(() => { reveal.mockClear(); vi.restoreAllMocks(); });
 
@@ -67,5 +67,18 @@ describe("dictLookup", () => {
     expect(reveal).not.toHaveBeenCalled();
     expect(lookupCheckCallback(p)(false)).toBe(true);
     expect(reveal).toHaveBeenCalledWith(p, { term: "Apollos" });
+  });
+  it("dictAvailable flips after a store version change without a leaf change", async () => {
+    const p = plugin({ dict: false });
+    let has = false;
+    p.store.dictIndex = async () => (has ? {} : null);
+    const refresh = dictRefresher(p);
+    refresh();
+    await vi.waitFor(() => expect(p.store.version).toBe(1));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(p.dictAvailable).toBe(false);
+    has = true; p.store.version++; // what store.invalidate does after an import
+    refresh();
+    await vi.waitFor(() => expect(p.dictAvailable).toBe(true));
   });
 });
