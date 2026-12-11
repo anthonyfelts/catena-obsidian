@@ -168,8 +168,8 @@ export class VersePanel extends ItemView {
       s.createDiv({ cls: "catena-vp-section-title", text: "NA28" });
       s.createDiv({ cls: "catena-sp-panel" }).append(...Array.from(greek.childNodes));
     }
-    const cites = data.cites.get(key) ?? [];
-    renderCites(this.plugin, section("Cited in", cites.length), data, key);
+    const citeCount = (data.cites.get(key)?.length ?? 0) + (data.dict?.get(key)?.length ?? 0);
+    renderCites(this.plugin, section("Cited in", citeCount), data, key);
     const backlinks = this.plugin.linkIndex.forVerse(noteName(v.book, v.chapter), v.verse);
     const mine = section("Your notes", backlinks.length);
     for (const path of backlinks) {

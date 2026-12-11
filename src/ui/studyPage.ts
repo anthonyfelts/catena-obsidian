@@ -100,7 +100,7 @@ export function buildVerseRow(
   const key = verseKey(opts.book, opts.chapter, opts.verse);
   const counts = verseRowCounts(key, {
     highlights: (k) => plugin.highlights.forVerse(k),
-    cites: data.cites, notes: data.notes, xrefs: data.xrefs,
+    cites: data.cites, dict: data.dict, notes: data.notes, xrefs: data.xrefs,
   });
   const row = parent.createDiv({ cls: "catena-sp-row" });
   const chips = row.createDiv({ cls: "catena-sp-chips" });

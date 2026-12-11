@@ -8,6 +8,7 @@ export type RowCounts = { highlights: number; cites: number; notes: number; xref
 export type RowSources = {
   highlights: (key: string) => readonly unknown[];
   cites: ReadonlyMap<string, readonly unknown[]>;
+  dict?: ReadonlyMap<string, readonly unknown[]>;
   notes: Readonly<Record<string, readonly unknown[]>>;
   xrefs: Readonly<Record<string, readonly unknown[]>>;
 };
@@ -15,7 +16,7 @@ export type RowSources = {
 export function verseRowCounts(key: string, src: RowSources): RowCounts {
   return {
     highlights: src.highlights(key).length,
-    cites: src.cites.get(key)?.length ?? 0,
+    cites: (src.cites.get(key)?.length ?? 0) + (src.dict?.get(key)?.length ?? 0),
     notes: src.notes[key]?.length ?? 0,
     xrefs: src.xrefs[key]?.length ?? 0,
   };

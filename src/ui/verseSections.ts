@@ -7,6 +7,7 @@ import { buildChapterCites, type ChapterCite } from "../core/studyRows";
 import { groupCitesByBook, page, PAGE_SIZE } from "../core/versePanel";
 import type { StudyNote, Target } from "../core/types";
 import { openReader } from "./ReaderView";
+import type { DictCite } from "../core/dictionary";
 
 export type NoteItem = StudyNote & { bibleId: string; source: string };
 export type XrefItem = { target: Target; label: string };
@@ -16,6 +17,8 @@ export type PageData = {
   notes: Record<string, NoteItem[]>;
   xrefs: Record<string, XrefItem[]>;
   titles: Map<string, string>;
+  dict: Map<string, DictCite[]>;
+  dictTitle: string | null;
 };
 
 const pageCache = new Map<string, { version: number; data: Promise<PageData> }>();
@@ -48,7 +51,12 @@ export function pageData(plugin: CatenaPlugin, book: string, chapter: number): P
     for (const [k, arr] of Object.entries(await store.xrefs().catch(() => ({} as Record<string, XrefItem[]>)))) {
       if (k.startsWith(prefix)) xrefs[k] = arr;
     }
-    return { cites: buildChapterCites(books, book, chapter), notes, xrefs, titles };
+    const dict = new Map<string, DictCite[]>();
+    for (const [k, arr] of Object.entries((await store.dictCites(book).catch(() => null)) ?? {})) {
+      if (k.startsWith(prefix) && arr.length) dict.set(k, arr);
+    }
+    const dictTitle = dict.size ? ((await store.dictManifest().catch(() => null))?.title ?? null) : null;
+    return { cites: buildChapterCites(books, book, chapter), notes, xrefs, titles, dict, dictTitle };
   })();
   pageCache.set(key, { version: store.version, data });
   data.catch(() => pageCache.delete(key));
@@ -72,37 +80,51 @@ export async function renderHighlights(plugin: CatenaPlugin, panel: HTMLElement,
   }
 }
 
+/** One titled, paged group of cites; `drawItem` renders a single item into `list`. */
+function renderGroup<T>(panel: HTMLElement, title: string, items: readonly T[], drawItem: (list: HTMLElement, it: T) => void): void {
+  const g = panel.createDiv({ cls: "catena-sp-group" });
+  g.createDiv({ cls: "catena-sp-group-title", text: title });
+  const list = g.createDiv();
+  let k = 0;
+  const first = page(items, PAGE_SIZE, k);
+  for (const it of first.items) drawItem(list, it);
+  if (first.remaining > 0) {
+    const more = g.createEl("button", { text: `Show more (${first.remaining})`, cls: "catena-sp-more" });
+    more.onclick = () => {
+      const next = page(items, PAGE_SIZE, ++k);
+      for (const it of next.items) drawItem(list, it);
+      if (next.remaining > 0) more.setText(`Show more (${next.remaining})`);
+      else more.remove();
+    };
+  }
+}
+
 export function renderCites(plugin: CatenaPlugin, panel: HTMLElement, data: PageData, key: string): void {
   const groups = groupCitesByBook(data.cites.get(key) ?? []);
   for (const [bookId, items] of groups) {
-    const g = panel.createDiv({ cls: "catena-sp-group" });
-    g.createDiv({ cls: "catena-sp-group-title", text: data.titles.get(bookId) ?? bookId });
-    const list = g.createDiv();
-    const draw = (batch: ChapterCite[]) => {
-      for (const { ref } of batch) {
-        const item = list.createDiv({ cls: "catena-sp-item catena-sp-cite" });
-        if (isGuessed(ref)) item.addClass("is-guessed");
-        const link = item.createEl("a", { text: ref.label, cls: "catena-sp-cite-label", attr: { href: "#" } });
-        link.onclick = (e) => {
-          e.preventDefault();
-          void openReader(plugin, bookId, { loc: ref.start }).catch(console.error);
-        };
-        if (isGuessed(ref)) item.createSpan({ text: " ?", cls: "catena-sp-guess", attr: { title: "Guessed reference (no explicit book name)" } });
-        if (ref.snippet) item.createDiv({ cls: "catena-sp-snippet", text: ref.snippet });
-      }
-    };
-    let k = 0;
-    const first = page(items, PAGE_SIZE, k);
-    draw(first.items);
-    if (first.remaining > 0) {
-      const more = g.createEl("button", { text: `Show more (${first.remaining})`, cls: "catena-sp-more" });
-      more.onclick = () => {
-        const next = page(items, PAGE_SIZE, ++k);
-        draw(next.items);
-        if (next.remaining > 0) more.setText(`Show more (${next.remaining})`);
-        else more.remove();
+    renderGroup(panel, data.titles.get(bookId) ?? bookId, items, (list, { ref }) => {
+      const item = list.createDiv({ cls: "catena-sp-item catena-sp-cite" });
+      if (isGuessed(ref)) item.addClass("is-guessed");
+      const link = item.createEl("a", { text: ref.label, cls: "catena-sp-cite-label", attr: { href: "#" } });
+      link.onclick = (e) => {
+        e.preventDefault();
+        void openReader(plugin, bookId, { loc: ref.start }).catch(console.error);
       };
-    }
+      if (isGuessed(ref)) item.createSpan({ text: " ?", cls: "catena-sp-guess", attr: { title: "Guessed reference (no explicit book name)" } });
+      if (ref.snippet) item.createDiv({ cls: "catena-sp-snippet", text: ref.snippet });
+    });
+  }
+  const dict = data.dict?.get(key) ?? [];
+  if (dict.length) {
+    renderGroup(panel, data.dictTitle ?? "Anchor Bible Dictionary", dict, (list, c) => {
+      const item = list.createDiv({ cls: "catena-sp-item catena-sp-cite" });
+      const link = item.createEl("a", { text: c.label, cls: "catena-sp-cite-label", attr: { href: "#" } });
+      link.onclick = (e) => {
+        e.preventDefault();
+        void import("./DictionaryPanel").then((m) => m.revealDictionaryPanel(plugin, { id: c.id, block: c.block, start: c.start, end: c.end })).catch(console.error);
+      };
+      if (c.snippet) item.createDiv({ cls: "catena-sp-snippet", text: c.snippet });
+    });
   }
 }
 
