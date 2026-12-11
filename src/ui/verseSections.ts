@@ -80,29 +80,80 @@ export async function renderHighlights(plugin: CatenaPlugin, panel: HTMLElement,
   }
 }
 
-/** One titled, paged group of cites; `drawItem` renders a single item into `list`. */
-function renderGroup<T>(panel: HTMLElement, title: string, items: readonly T[], drawItem: (list: HTMLElement, it: T) => void): void {
+/** Is this Cited in source folded up (remembered in settings, applies everywhere)? */
+function isCollapsed(plugin: CatenaPlugin, source: string): boolean {
+  return plugin.settings?.collapsedSources?.includes(source) ?? false;
+}
+
+function rememberCollapsed(plugin: CatenaPlugin, source: string, collapsed: boolean): void {
+  const s = plugin.settings;
+  if (!s) return;
+  const rest = (s.collapsedSources ?? []).filter((x) => x !== source);
+  s.collapsedSources = collapsed ? [...rest, source] : rest;
+  void plugin.saveSettings?.().catch(console.error);
+}
+
+/**
+ * One titled, paged, collapsible group of cites; `drawItem` renders a single item into `list`.
+ * `source` keys the remembered collapsed state. A collapsed group draws nothing until expanded.
+ */
+function renderGroup<T>(
+  plugin: CatenaPlugin,
+  panel: HTMLElement,
+  source: string,
+  title: string,
+  items: readonly T[],
+  drawItem: (list: HTMLElement, it: T) => void,
+): void {
   const g = panel.createDiv({ cls: "catena-sp-group" });
-  g.createDiv({ cls: "catena-sp-group-title", text: title });
-  const list = g.createDiv();
-  let k = 0;
-  const first = page(items, PAGE_SIZE, k);
-  for (const it of first.items) drawItem(list, it);
-  if (first.remaining > 0) {
-    const more = g.createEl("button", { text: `Show more (${first.remaining})`, cls: "catena-sp-more" });
-    more.onclick = () => {
-      const next = page(items, PAGE_SIZE, ++k);
-      for (const it of next.items) drawItem(list, it);
-      if (next.remaining > 0) more.setText(`Show more (${next.remaining})`);
-      else more.remove();
-    };
-  }
+  const head = g.createDiv({ cls: "catena-sp-group-head", attr: { role: "button", tabindex: "0" } });
+  head.createSpan({ cls: "catena-sp-group-chevron", attr: { "aria-hidden": "true" } });
+  head.createDiv({ cls: "catena-sp-group-title", text: title });
+  head.createSpan({ cls: "catena-sp-group-count", text: `(${items.length})` });
+  const body = g.createDiv({ cls: "catena-sp-group-body" });
+
+  let filled = false;
+  const fill = () => {
+    if (filled) return;
+    filled = true;
+    const list = body.createDiv();
+    let k = 0;
+    const first = page(items, PAGE_SIZE, k);
+    for (const it of first.items) drawItem(list, it);
+    if (first.remaining > 0) {
+      const more = body.createEl("button", { text: `Show more (${first.remaining})`, cls: "catena-sp-more" });
+      more.onclick = () => {
+        const next = page(items, PAGE_SIZE, ++k);
+        for (const it of next.items) drawItem(list, it);
+        if (next.remaining > 0) more.setText(`Show more (${next.remaining})`);
+        else more.remove();
+      };
+    }
+  };
+  const show = (collapsed: boolean) => {
+    g.classList.toggle("is-collapsed", collapsed);
+    head.setAttribute("aria-expanded", String(!collapsed));
+    body.hidden = collapsed;
+    if (!collapsed) fill();
+  };
+  const toggle = () => {
+    const collapsed = !g.classList.contains("is-collapsed");
+    show(collapsed);
+    rememberCollapsed(plugin, source, collapsed);
+  };
+  head.onclick = toggle;
+  head.onkeydown = (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    toggle();
+  };
+  show(isCollapsed(plugin, source));
 }
 
 export function renderCites(plugin: CatenaPlugin, panel: HTMLElement, data: PageData, key: string): void {
   const groups = groupCitesByBook(data.cites.get(key) ?? []);
   for (const [bookId, items] of groups) {
-    renderGroup(panel, data.titles.get(bookId) ?? bookId, items, (list, { ref }) => {
+    renderGroup(plugin, panel, `book:${bookId}`, data.titles.get(bookId) ?? bookId, items, (list, { ref }) => {
       const item = list.createDiv({ cls: "catena-sp-item catena-sp-cite" });
       if (isGuessed(ref)) item.addClass("is-guessed");
       const link = item.createEl("a", { text: ref.label, cls: "catena-sp-cite-label", attr: { href: "#" } });
@@ -116,7 +167,7 @@ export function renderCites(plugin: CatenaPlugin, panel: HTMLElement, data: Page
   }
   const dict = data.dict?.get(key) ?? [];
   if (dict.length) {
-    renderGroup(panel, data.dictTitle ?? "Anchor Bible Dictionary", dict, (list, c) => {
+    renderGroup(plugin, panel, "dictionary", data.dictTitle ?? "Anchor Bible Dictionary", dict, (list, c) => {
       const item = list.createDiv({ cls: "catena-sp-item catena-sp-cite" });
       const link = item.createEl("a", { text: c.label, cls: "catena-sp-cite-label", attr: { href: "#" } });
       link.onclick = (e) => {

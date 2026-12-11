@@ -95,3 +95,8 @@
 - Click a verse reference in an article → the verse panel opens on that verse. Click an outline line → scrolls to that heading.
 - Click a "See …" link → the target article opens; back returns to the previous article.
 - Open Romans 3:21 in the verse panel → *Cited in* lists the ABD article; click it → the panel opens, scrolls to the citing passage and the reference flashes for about 2 s.
+
+## Collapsing Cited in sources
+
+- In *Cited in*, each source's header shows its count, e.g. "Anchor Bible Dictionary (22)". Click it (or Tab to it and press Enter/Space) → the group folds; click again → it opens, keeping any "Show more" pages.
+- Fold the ABD, move to another verse and open a study page row → the ABD stays folded everywhere; reload Obsidian → still folded. Unfolding it anywhere unfolds it everywhere on the next render.

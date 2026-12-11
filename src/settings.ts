@@ -16,6 +16,8 @@ export interface CatenaSettings {
   liveRows: boolean;
   /** NA28 Greek line in Compare and the verse panel. */
   showGreek: boolean;
+  /** Cited in sources folded up everywhere: "book:<bookId>" or "dictionary". */
+  collapsedSources: string[];
 }
 
 export const DEFAULT_SETTINGS: CatenaSettings = {
@@ -33,6 +35,7 @@ export const DEFAULT_SETTINGS: CatenaSettings = {
   lastHighlightColor: "yellow",
   liveRows: true,
   showGreek: true,
+  collapsedSources: [],
 };
 
 export function mergeSettings(saved: Partial<CatenaSettings> | null | undefined): CatenaSettings {
@@ -42,6 +45,7 @@ export function mergeSettings(saved: Partial<CatenaSettings> | null | undefined)
     colors: { ...DEFAULT_SETTINGS.colors, ...(saved?.colors ?? {}) },
   };
   if (!Object.prototype.hasOwnProperty.call(DEFAULT_SETTINGS.colors, out.lastHighlightColor)) out.lastHighlightColor = "yellow";
+  out.collapsedSources = Array.isArray(saved?.collapsedSources) ? saved!.collapsedSources.filter((x): x is string => typeof x === "string") : [];
   return out;
 }
 
