@@ -3,6 +3,7 @@ import type {
   VerseEntry, VerseMap, XrefsFile,
 } from "./types";
 import type { BdagEntry, BdagIndex, GreekChapter, LemmaInfo } from "./greek";
+import type { DictArticle, DictCite, DictIndex } from "./dictionary";
 import { FM_RE, KINDLE_RE, NOTES_RE } from "./noteStructure";
 
 export interface VaultIO {
@@ -193,6 +194,22 @@ export class Store {
 
   bdagShard(shard: string): Promise<Record<string, BdagEntry[]> | null> {
     return this.jsonOrNull<Record<string, BdagEntry[]>>(`_system/lexicons/bdag/entries/${shard}.json`);
+  }
+
+  dictIndex(): Promise<DictIndex | null> {
+    return this.jsonOrNull<DictIndex>("_system/dictionaries/abd/index.json");
+  }
+
+  dictShard(shard: string): Promise<Record<string, DictArticle> | null> {
+    return this.jsonOrNull<Record<string, DictArticle>>(`_system/dictionaries/abd/articles/${shard}.json`);
+  }
+
+  dictCites(book: string): Promise<Record<string, DictCite[]> | null> {
+    return this.jsonOrNull<Record<string, DictCite[]>>(`_system/dictionaries/abd/cites/${book}.json`);
+  }
+
+  dictManifest(): Promise<{ title: string } | null> {
+    return this.jsonOrNull<{ title: string }>("_system/dictionaries/abd/manifest.json");
   }
 
   private async mergeAcrossBibles<F, V>(

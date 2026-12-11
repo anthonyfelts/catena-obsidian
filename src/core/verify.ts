@@ -54,7 +54,7 @@ async function contentUnchanged(bytes: ArrayBuffer, fingerprint: string | undefi
 export async function verifyVault(io: VaultIO, opts: VerifyOptions = {}): Promise<VerifyResult> {
   const out: VerifyResult = { checked: { sources: 0, copies: 0, regions: 0 }, mismatches: [], notes: [] };
   const manifests: string[] = [];
-  for (const kind of ["bibles", "books", "greek", "lexicons"]) {
+  for (const kind of ["bibles", "books", "greek", "lexicons", "dictionaries"]) {
     const entries = (await io.list(`_system/${kind}`).catch(() => [] as string[])).map(baseName).sort();
     for (const name of entries) {
       const p = `_system/${kind}/${name}/manifest.json`;

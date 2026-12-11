@@ -1,0 +1,45 @@
+/** Bible dictionary types and lookup (mirrors Python `catena_tools.dictionary` lookup_key). */
+export type DictRef = { start: number; end: number; label: string; target: { book: string; chapter: number; verse: number; chapter_end?: number; verse_end?: number } };
+export type DictBlock = { type: "h" | "p"; text: string; level?: number; refs?: DictRef[] };
+export type DictArticle = { title: string; category: string | null; authors: string[]; outline: string[]; blocks: DictBlock[]; bibliography: string[]; stub: boolean; parts: string[] };
+export type DictArticleInfo = { title: string; category: string | null; number: string | null; authors: string[]; shard: string; stub: boolean };
+export type DictIndex = { articles: Record<string, DictArticleInfo>; keys: Record<string, string[]>; redirects: Record<string, string>; parts: Record<string, string[]> };
+export type DictCite = { id: string; block: number; start: number; end: number; label: string; snippet: string };
+export type LookupResult =
+  | { kind: "article"; id: string }
+  | { kind: "candidates"; ids: string[] }
+  | { kind: "none"; term: string; suggestions: string[] };
+
+const DROPPED = /[ʾʿ˓˒‘’'`]/g;
+
+/** NFKD, drop marks and modifier quotes, lowercase, non-alphanumerics to spaces, collapse. */
+export function lookupKey(s: string): string {
+  return s.normalize("NFKD").replace(/\p{M}/gu, "").replace(DROPPED, "").toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+}
+
+function variants(q: string): string[] {
+  const forms = (x: string) => [x, x.replace(/es$/, ""), x.replace(/s$/, ""), x + "s", x + "es"];
+  const out = forms(q);
+  const stripped = q.replace(/^(the|an|a) /, "");
+  if (stripped !== q) out.push(...forms(stripped));
+  return out.filter((v, i) => v && out.indexOf(v) === i);
+}
+
+export function lookup(index: DictIndex, term: string): LookupResult {
+  const q = lookupKey(term);
+  for (const v of variants(q)) {
+    const r = index.redirects[v];
+    const ids = index.keys[v] ?? (r !== undefined ? index.keys[r] : undefined);
+    if (ids && ids.length) return ids.length === 1 ? { kind: "article", id: ids[0] } : { kind: "candidates", ids: [...ids] };
+  }
+  const suggest = (prefix: string): string[] => {
+    const found = new Set<string>();
+    if (prefix) for (const [k, ids] of Object.entries(index.keys)) if (k.startsWith(prefix)) ids.forEach((id) => found.add(id));
+    const title = (id: string) => index.articles[id]?.title ?? id;
+    return [...found].sort((a, b) => title(a).localeCompare(title(b)) || (a < b ? -1 : 1)).slice(0, 10);
+  };
+  let suggestions = suggest(q);
+  if (!suggestions.length) suggestions = suggest(q.split(" ")[0]);
+  return { kind: "none", term, suggestions };
+}
