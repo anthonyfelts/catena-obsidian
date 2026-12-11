@@ -22,6 +22,12 @@ This folder is symlinked into the vault as `.obsidian/plugins/catena`. Build wit
 
 Command *Catena: Import from Kindle* (desktop only) reads KOReader sidecars (`documents/**/<book>.sdr/metadata.epub.lua`, and `koreader/docsettings/` when present) from the Kindle root set in Settings (default `/Volumes/Kindle`). It only reads the Kindle (Node `fs` readdir/stat/readFile) and reports an error if any sidecar changed during the import. Each sidecar's EPUB is matched to an imported book by content fingerprint; unmatched books are listed, never guessed. Each highlight becomes a note under `Highlights/<book>/kr-….md` (`origin: koreader`); re-imports update only `color` (only when the Kindle colour changed since the last import, recorded as `koreader.color`, so a colour picked in Obsidian is kept), `koreader`, `status`, unresolved anchors and `## Kindle note`, never `## Notes`; a highlight present in several sidecars (e.g. a stale `docsettings` copy) is taken from the newest edit, then the book's `.sdr`; highlights removed on the Kindle get `status: deleted_on_kindle`. Kindle highlights whose notes were deleted in Obsidian are skipped (the report counts them) until the note is restored from the trash or the list is reset in Settings.
 
+## Greek
+
+Run `catena-tools import-greek-nt <TAGNT files> --vault <vault>` to import the NA28 Greek text with lemmas and morphology, and `import-lexicon` to add BDAG entries (from your own licensed copy; it is never bundled). Clicking a word in the NA28 line (Compare, verse panel) opens the Word panel: parsing, BDAG entry and other New Testament uses. The command *Catena: Open Word panel* opens it directly.
+
+Greek data: STEP Bible (stepbible.org), CC BY 4.0.
+
 ## Deleting highlights
 
 A highlight is its note, so deleting either deletes both. *Delete highlight* (right-click a highlight, or click a highlighted verse in a Bible) moves the note to the trash, asking first when it holds your own writing. It only ever touches `type: highlight` notes inside `Highlights/`, and never deletes permanently, whatever Obsidian's "Deleted files" setting says.
