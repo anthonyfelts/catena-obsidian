@@ -8,6 +8,10 @@
  * Overlayer key differs, so a highlight and a reference over the same text never replace each other.
  */
 import type { Location } from "../core/types";
+import type { HighlightColor } from "../settings";
+
+/** Swatch order in the reader's colour menus. */
+export const HIGHLIGHT_COLORS: HighlightColor[] = ["yellow", "green", "blue", "pink", "purple", "grey"];
 
 const HL_PREFIX = "epubcfi( ";
 
@@ -31,12 +35,23 @@ export function colorOf(name: string, colors: Record<string, string>): string {
 const NS = "http://www.w3.org/2000/svg";
 type Rects = ArrayLike<{ left: number; top: number; bottom: number; width: number }>;
 
-/** Translucent filled rects, drawn under the text colour's legibility threshold in both themes. */
-export function drawHighlight(color: string): (rects: Rects) => SVGElement {
+/**
+ * Translucent filled rects that sit behind the text: blended with multiply on light pages (dark
+ * letters stay dark) and screen on dark pages (light letters stay light), so only the page tints.
+ * foliate's Overlayer is a separate SVG layer over the page, so the blend is set on that layer too
+ * (just after foliate appends the group) — a group's own blend only reaches inside its SVG.
+ */
+export function drawHighlight(color: string, dark = false): (rects: Rects) => SVGElement {
+  const mode = dark ? "screen" : "multiply";
   return (rects) => {
     const g = document.createElementNS(NS, "g");
     g.setAttribute("fill", color);
     g.setAttribute("fill-opacity", "0.45");
+    g.style.mixBlendMode = mode;
+    queueMicrotask(() => {
+      const layer = g.ownerSVGElement;
+      if (layer) layer.style.mixBlendMode = mode;
+    });
     for (const r of Array.from(rects)) {
       const el = document.createElementNS(NS, "rect");
       el.setAttribute("x", String(r.left));

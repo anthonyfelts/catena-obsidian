@@ -71,6 +71,12 @@
 - Reading view unchanged (rows and toolbar exactly as before).
 - The file is unchanged afterwards (`verify` → All sources verified; no unsaved/modified indicator from just viewing).
 
+## Highlight colours and blending
+- The reader's colour menu lists Yellow, Green, Blue, Pink, Purple, Grey; a Grey highlight shows a neutral grey tint and is saved as `color: grey`.
+- Light theme: black text under every colour stays fully black (no washed-out letters); only the page behind it tints.
+- Dark theme: light text under a highlight stays bright; the dark page behind it tints.
+- Reference-link underlines still show in both themes.
+
 ## Deleting highlights
 - In a book, right-click a highlight with no writing → *Delete highlight* → the colour disappears at once, the note is in the trash, and its study-page row count and verse panel entry are gone.
 - Same with text under `## Notes` → asks first; Cancel (or Esc) keeps both; Delete moves both to the trash, including text typed just before.

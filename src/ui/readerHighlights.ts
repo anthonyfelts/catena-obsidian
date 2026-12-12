@@ -27,10 +27,10 @@ import { parseVerseKey, sectionVerses } from "../core/verses";
 import type { HighlightColor } from "../settings";
 import { addLookupItem } from "./dictLookup";
 import { deleteHighlight } from "./deleteHighlight";
-import { colorOf, drawHighlight, highlightValue, sectionSpan, type HlAnnotation } from "./highlightOverlay";
+import { HIGHLIGHT_COLORS, colorOf, drawHighlight, highlightValue, sectionSpan, type HlAnnotation } from "./highlightOverlay";
 import type { ReaderView } from "./ReaderView";
 
-export const HIGHLIGHT_COLORS: HighlightColor[] = ["yellow", "green", "blue", "pink", "purple"];
+export { HIGHLIGHT_COLORS };
 const HOVER_THROTTLE_MS = 50;
 
 export type HighlightLayer = {
@@ -137,7 +137,7 @@ export function attachReaderHighlights(plugin: CatenaPlugin, reader: ReaderView)
     };
     const c = annotation?.catenaHl;
     if (!c) return;
-    draw(drawHighlight(c.color));
+    draw(drawHighlight(c.color, document.body.classList.contains("theme-dark")));
     const st = states.get(doc);
     if (st && valueToPaths.has(annotation.value)) { st.entries.set(annotation.value, { value: annotation.value, range, rects: [] }); st.dirty = true; }
   };
