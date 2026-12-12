@@ -24,9 +24,9 @@ beforeAll(() => {
 const w = (surface: string, lemma: string) => ({ surface, translit: "", clean: surface, lemma, strongs: "", morph: "N-NSM", gloss: "" });
 const CHAPTER = { "3": [w("Μακάριοι", "μακάριος"), w("οἱ", "ὁ"), w("πτωχοὶ", "πτωχός")], "4": [] };
 
-function setup(over: { show?: boolean; chapter?: unknown } = {}) {
-  const greekChapter = vi.fn(async (book: string) => (book === "Matthew" && over.chapter !== null ? CHAPTER : null));
-  const plugin = { settings: { showGreek: over.show ?? true }, store: { greekChapter } } as any;
+function setup(over: { show?: boolean; chapter?: unknown; gloss?: boolean } = {}) {
+  const greekChapter = vi.fn(async (book: string) => (book === "Matthew" && over.chapter !== null ? (over.chapter as any) ?? CHAPTER : null));
+  const plugin = { settings: { showGreek: over.show ?? true, showGreekGloss: over.gloss ?? false }, store: { greekChapter } } as any;
   return { plugin, parent: document.createElement("div"), greekChapter };
 }
 
@@ -102,5 +102,23 @@ describe("renderGreekLine", () => {
     greekWordActions.click = hook;
     words[1].click();
     expect(hook).toHaveBeenCalledWith(plugin, { key: "Matthew 5:3", index: 1 });
+  });
+
+  it("stacks each word's English gloss under it when the gloss setting is on", async () => {
+    const g = (surface: string, gloss: string) => ({ ...w(surface, surface), gloss });
+    const { plugin, parent } = setup({ gloss: true, chapter: { "3": [g("Μακάριοι", "Blessed [are]"), g("οἱ", "the"), g("πτωχοὶ", "")] } });
+    await renderGreekLine(plugin, parent, "Matthew 5:3");
+    const line = parent.querySelector(".catena-greek-line")!;
+    expect(line.classList.contains("is-interlinear")).toBe(true);
+    const units = Array.from(line.querySelectorAll(".catena-greek-unit"));
+    expect(units.map((u) => u.querySelector("a.catena-greek-word")!.textContent)).toEqual(["Μακάριοι", "οἱ", "πτωχοὶ"]);
+    expect(units.map((u) => u.querySelector(".catena-greek-gloss")!.textContent)).toEqual(["Blessed [are]", "the", "\u00a0"]);
+  });
+
+  it("shows no glosses when the gloss setting is off", async () => {
+    const { plugin, parent } = setup();
+    await renderGreekLine(plugin, parent, "Matthew 5:3");
+    expect(parent.querySelector(".catena-greek-gloss")).toBeNull();
+    expect(parent.querySelector(".catena-greek-line")!.classList.contains("is-interlinear")).toBe(false);
   });
 });

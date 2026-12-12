@@ -279,10 +279,23 @@ export class DictionaryPanel extends ItemView {
       body.createDiv({ cls: "catena-vp-none", text: STUB_TEXT });
     } else {
       art.blocks.forEach((b, i) => {
+        const flash: [number, number] | undefined = t.block === i && t.start !== undefined && t.end !== undefined ? [t.start, t.end] : undefined;
+        if (b.type === "table") {
+          // Tables come out of the print layout imperfectly, so they start folded under their caption.
+          const d = body.createEl("details", { cls: "catena-dict-table" });
+          blockEls[i] = d;
+          this.fill(d.createEl("summary"), segments(b, flash, has));
+          const table = d.createEl("table");
+          for (const row of Array.isArray(b.rows) ? b.rows : []) {
+            if (!Array.isArray(row)) continue;
+            const tr = table.createEl("tr");
+            for (const cell of row) tr.createEl("td", { text: String(cell) });
+          }
+          return;
+        }
         const tag = b.type === "h" ? ((b.level ?? 1) >= 2 ? "h5" : "h4") : "p";
         const el = body.createEl(tag);
         blockEls[i] = el;
-        const flash: [number, number] | undefined = t.block === i && t.start !== undefined && t.end !== undefined ? [t.start, t.end] : undefined;
         this.fill(el, segments(b, flash, has));
       });
     }

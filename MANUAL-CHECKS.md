@@ -85,6 +85,7 @@
 - An OT chapter (e.g. Genesis 1) has no NA28 line.
 - Click καί → the "Common word — expand a book to list its verses." note shows and every book is collapsed.
 - A word with no exact BDAG entry lists candidate headwords; clicking one shows that entry in place.
+- Turn on *English under each Greek word* → Matthew 5:3's NA28 line shows a gloss under each word ("Blessed", "the", "poor" …), wrapping cleanly in the narrow verse panel; words still open the Word panel. Turn it off → the plain line returns on next render.
 - Before import, the panel says "Greek data not imported — run import-greek-nt" / "BDAG not imported — run import-lexicon".
 
 ## Bible dictionary
@@ -94,6 +95,7 @@
 - Look up "Mary" → a candidates list (title, category, number, first 120 characters); clicking a row opens it; the back arrow returns to the list. A term with no match shows "No article for '…'" with suggestions.
 - Click a verse reference in an article → the verse panel opens on that verse. Click an outline line → scrolls to that heading.
 - Click a "See …" link → the target article opens; back returns to the previous article.
+- Look up "Jericho" → the outline lists A–E, sections A–D read in order with text under each heading, "Table 1. JERICHO CHRONOLOGICAL CHART" is a folded caption that opens to a table, and the Bibliography is folded at the end. "Chronology" shows its tables (e.g. "Table 1. The Age of Creation (Gen 5:1–32)") the same way.
 - Open Romans 3:21 in the verse panel → *Cited in* lists the ABD article; click it → the panel opens, scrolls to the citing passage and the reference flashes for about 2 s.
 
 ## Collapsing Cited in sources

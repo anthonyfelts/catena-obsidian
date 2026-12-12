@@ -24,7 +24,7 @@ Command *Catena: Import from Kindle* (desktop only) reads KOReader sidecars (`do
 
 ## Greek
 
-Import the NA28 Greek text (lemmas, morphology) from the Catena project folder (`logos-vault/`) with `cd tools && .venv/bin/python -m catena_tools import-greek-nt <TAGNT files>…` (flags: `--translation nasb2020`, `--vault`; `--vault` defaults to the project's `logos-vault` vault). Then add BDAG with `cd tools && .venv/bin/python -m catena_tools import-lexicon <bdag.html>` (from your own licensed copy; never bundled). Run import-greek-nt first: import-lexicon uses its lemmas for matching. Clicking a word in the NA28 line (Compare, verse panel) opens the Word panel: parsing, BDAG entry and other New Testament uses. The command *Catena: Open Word panel* opens it directly.
+Import the NA28 Greek text (lemmas, morphology) from the Catena project folder (`logos-vault/`) with `cd tools && .venv/bin/python -m catena_tools import-greek-nt <TAGNT files>…` (flags: `--translation nasb2020`, `--vault`; `--vault` defaults to the project's `logos-vault` vault). Then add BDAG with `cd tools && .venv/bin/python -m catena_tools import-lexicon <bdag.html>` (from your own licensed copy; never bundled). Run import-greek-nt first: import-lexicon uses its lemmas for matching. Clicking a word in the NA28 line (Compare, verse panel) opens the Word panel: parsing, BDAG entry and other New Testament uses. The command *Catena: Open Word panel* opens it directly. Turn on *English under each Greek word* in settings to stack a short gloss (TAGNT, in Greek word order) under every word of the NA28 line.
 
 Greek data: STEP Bible (stepbible.org), CC BY 4.0.
 
@@ -39,6 +39,8 @@ KOReader colour -> Catena colour: yellow, orange, gray -> yellow; green, olive -
 ## Bible dictionary
 
 Import the Anchor Bible Dictionary from your own licensed PDF with `cd tools && .venv/bin/python -m catena_tools import-dictionary "../library/dictionaries/<file>.pdf" --id abd --title "Anchor Bible Dictionary"` (never bundled; the plugin writes nothing to the vault). Look things up with the command *Catena: Open Bible dictionary* (type a term, Enter), by selecting text in the reader or a note and choosing *Look up in Bible dictionary* (or the command *Look up selection in Bible dictionary*), and from a verse's *Cited in* list. Verse references in articles open the verse panel; "See …" cross-references open the target article; the back arrow returns to the previous view.
+
+Tables in articles (e.g. Chronology, Jericho) start folded under their caption; click the caption to open them. Re-run import-dictionary after updating the tools to pick up table and outline fixes.
 
 Click a source's header in *Cited in* to fold it; Catena remembers it, so that source stays folded on every verse (verse panel and study pages) until you unfold it.
 

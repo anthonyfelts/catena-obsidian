@@ -60,13 +60,21 @@ const ART: Record<string, any> = {
       { type: "h", text: "Second Isaiah", level: 1 }, { type: "p", text: "Two." },
     ],
   },
+  tabled: {
+    title: "TABLED", category: null, authors: [], outline: [], bibliography: [], stub: false, parts: [],
+    blocks: [
+      { type: "p", text: "Intro." },
+      { type: "table", text: "Table 1. The Kings", rows: [["Name", "Years"], ["Saul", "40"], ["David", "40", "extra"]] },
+      { type: "p", text: "After." },
+    ],
+  },
   stub: { title: "STUBBY", category: null, authors: [], outline: [], blocks: [], bibliography: [], stub: true, parts: [] },
 };
 function setup(opts: { noData?: boolean; delay?: Record<string, number> } = {}) {
   const index = {
     articles: {
       apollos: info("APOLLOS"), priscilla: info("PRISCILLA"), mary1: info("MARY 1"), mary2: info("MARY 2", "a", { number: "2" }), stub: info("STUBBY", "a", { stub: true, category: null }),
-      zion: info("ZION"), bethel: info("BETHEL"), mehuman: info("MEHUMAN"), seer: info("SEER"), isaiah: info("Isaiah, Book of", "a", { category: null }),
+      zion: info("ZION"), bethel: info("BETHEL"), mehuman: info("MEHUMAN"), seer: info("SEER"), tabled: info("TABLED"), isaiah: info("Isaiah, Book of", "a", { category: null }),
     },
     keys: { apollos: ["apollos"], priscilla: ["priscilla"], "priscilla and aquila": ["priscilla"], mary: ["mary1", "mary2"], stubby: ["stub"], marcus: ["mary1"],
       zion: ["zion"], bethel: ["bethel"], mehuman: ["mehuman"], seer: ["seer"],
@@ -158,6 +166,17 @@ describe("DictionaryPanel", () => {
     expect(scroll).not.toHaveBeenCalled();
     delete (Element.prototype as any).scrollIntoView;
   });
+  it("table block renders folded under its caption with one cell per column", async () => {
+    const { panel, el } = setup();
+    await panel.showArticle({ id: "tabled" });
+    const d = el.querySelector("details.catena-dict-table") as HTMLDetailsElement;
+    expect(d.open).toBe(false);
+    expect(d.querySelector("summary")!.textContent).toBe("Table 1. The Kings");
+    const rows = Array.from(d.querySelectorAll("tr")).map((tr) => Array.from(tr.querySelectorAll("td")).map((c) => c.textContent));
+    expect(rows).toEqual([["Name", "Years"], ["Saul", "40"], ["David", "40", "extra"]]);
+    expect(Array.from(el.querySelectorAll(".catena-dict-body > p")).map((x) => x.textContent)).toEqual(["Intro.", "After."]);
+  });
+
   it("back returns to previous article", async () => {
     const { panel, el } = setup();
     await panel.showArticle({ id: "apollos" });
