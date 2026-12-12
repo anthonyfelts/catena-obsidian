@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 // @ts-ignore untyped vendored ES module
 import * as CFI from "../vendor/foliate-js/epubcfi.js";
 import {
-  colorOf, drawHighlight, highlightValue, isHighlightValue, sectionSpan,
+  HIGHLIGHT_COLORS, colorOf, drawHighlight, highlightValue, isHighlightValue, sectionSpan,
 } from "../src/ui/highlightOverlay";
 
 const cfi = "epubcfi(/6/28!/4/2/10,/1:412,/1:498)";
@@ -44,6 +44,22 @@ describe("drawHighlight", () => {
     expect(rects[0].getAttribute("x")).toBe("1");
     expect(rects[0].getAttribute("height")).toBe("10");
     expect(g.getAttribute("fill")).toBe("#ff0");
+  });
+  it("blends under the text: multiply in light themes, screen in dark, on the group and its overlay layer", async () => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const light = drawHighlight("#ff0", false)([{ left: 0, top: 0, bottom: 1, width: 1 }]);
+    svg.append(light);
+    await Promise.resolve();
+    expect((light as SVGElement).style.mixBlendMode).toBe("multiply");
+    expect(svg.style.mixBlendMode).toBe("multiply");
+    const dark = drawHighlight("#ff0", true)([{ left: 0, top: 0, bottom: 1, width: 1 }]);
+    expect((dark as SVGElement).style.mixBlendMode).toBe("screen");
+  });
+});
+
+describe("grey highlight colour", () => {
+  it("is offered last in the swatch list", () => {
+    expect(HIGHLIGHT_COLORS[HIGHLIGHT_COLORS.length - 1]).toBe("grey");
   });
 });
 

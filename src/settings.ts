@@ -2,7 +2,7 @@ import { App, PluginSettingTab, Setting } from "obsidian";
 import type CatenaPlugin from "./main";
 import { parseFontSize } from "./core/fontSize";
 
-export type HighlightColor = "yellow" | "green" | "blue" | "pink" | "purple";
+export type HighlightColor = "yellow" | "green" | "blue" | "pink" | "purple" | "grey";
 
 export interface CatenaSettings {
   verseLinkTarget: "study-page" | "reader";
@@ -31,6 +31,7 @@ export const DEFAULT_SETTINGS: CatenaSettings = {
     blue: "#a9d6ff",
     pink: "#ffc1da",
     purple: "#dcc6ff",
+    grey: "#d6d6d6",
   },
   readerFontSize: 100,
   readerFlow: "scrolled",
