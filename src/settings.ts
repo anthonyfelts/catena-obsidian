@@ -16,6 +16,8 @@ export interface CatenaSettings {
   liveRows: boolean;
   /** NA28 Greek line in Compare and the verse panel. */
   showGreek: boolean;
+  /** Stack each Greek word's English gloss (TAGNT) under it in the NA28 line. */
+  showGreekGloss: boolean;
   /** Cited in sources folded up everywhere: "book:<bookId>" or "dictionary". */
   collapsedSources: string[];
 }
@@ -35,6 +37,7 @@ export const DEFAULT_SETTINGS: CatenaSettings = {
   lastHighlightColor: "yellow",
   liveRows: true,
   showGreek: true,
+  showGreekGloss: false,
   collapsedSources: [],
 };
 
@@ -136,6 +139,16 @@ export class CatenaSettingTab extends PluginSettingTab {
       .addToggle((t) =>
         t.setValue(s.showGreek).onChange(async (v) => {
           s.showGreek = v;
+          await this.plugin.saveSettings();
+        }),
+      );
+
+    new Setting(containerEl)
+      .setName("English under each Greek word")
+      .setDesc("Stack a short English gloss under each word of the NA28 line. Glosses follow Greek word order, so they read as a crib, not a translation. Applies on next render.")
+      .addToggle((t) =>
+        t.setValue(s.showGreekGloss).onChange(async (v) => {
+          s.showGreekGloss = v;
           await this.plugin.saveSettings();
         }),
       );

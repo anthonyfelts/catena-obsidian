@@ -32,20 +32,25 @@ export async function renderGreekLine(
   }
   if (!chapter) return false;
   const words = chapter[String(v.verse)] ?? [];
-  const line = parent.createDiv({ cls: "catena-greek-line" });
+  const stacked = !!plugin.settings.showGreekGloss && words.length > 0;
+  const line = parent.createDiv({ cls: stacked ? "catena-greek-line is-interlinear" : "catena-greek-line" });
   if (opts.label !== false) line.createSpan({ text: "NA28: ", cls: "catena-sp-compare-label" });
   if (!words.length) {
     line.createSpan({ text: "Not in NA28", cls: "catena-sp-absent" });
     return true;
   }
   words.forEach((w, index) => {
-    if (index) line.appendText(" ");
-    const a = line.createEl("a", {
+    let host: HTMLElement = line;
+    if (stacked) host = line.createSpan({ cls: "catena-greek-unit" });
+    else if (index) line.appendText(" ");
+    const a = host.createEl("a", {
       text: w.surface,
       cls: "catena-greek-word",
       attr: { href: "#", "data-lemma": w.lemma, "data-morph": w.morph, "data-verse": key, "data-index": String(index) },
     });
     if (index === opts.emphasize) a.addClass("is-emphasized");
+    // Non-breaking space keeps an empty gloss row the same height as its neighbours.
+    if (stacked) host.createSpan({ cls: "catena-greek-gloss", text: w.gloss || "\u00a0" });
     a.onclick = (e) => {
       e.preventDefault();
       greekWordActions.click?.(plugin, { key, index });

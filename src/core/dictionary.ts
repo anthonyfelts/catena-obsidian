@@ -1,6 +1,7 @@
 /** Bible dictionary types and lookup (mirrors Python `catena_tools.dictionary` lookup_key). */
 export type DictRef = { start: number; end: number; label: string; target: { book: string; chapter: number; verse: number; chapter_end?: number; verse_end?: number } };
-export type DictBlock = { type: "h" | "p"; text: string; level?: number; refs?: DictRef[] };
+/** "table" blocks carry a caption in `text` and cells in `rows` (split from the print layout; may be ragged). */
+export type DictBlock = { type: "h" | "p" | "table"; text: string; level?: number; refs?: DictRef[]; rows?: string[][] };
 export type DictArticle = { title: string; category: string | null; authors: string[]; outline: string[]; blocks: DictBlock[]; bibliography: string[]; stub: boolean; parts: string[] };
 export type DictArticleInfo = { title: string; category: string | null; number: string | null; authors: string[]; shard: string; stub: boolean };
 export type DictIndex = { articles: Record<string, DictArticleInfo>; keys: Record<string, string[]>; redirects?: Record<string, string>; parts: Record<string, string[]> };
