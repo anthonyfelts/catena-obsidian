@@ -11,7 +11,7 @@ import type { Location } from "../core/types";
 import type { HighlightColor } from "../settings";
 
 /** Swatch order in the reader's colour menus. */
-export const HIGHLIGHT_COLORS: HighlightColor[] = ["yellow", "green", "blue", "pink", "purple", "grey"];
+export const HIGHLIGHT_COLORS: HighlightColor[] = ["yellow", "orange", "green", "blue", "pink", "purple", "grey"];
 
 const HL_PREFIX = "epubcfi( ";
 

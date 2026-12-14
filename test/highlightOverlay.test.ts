@@ -61,6 +61,9 @@ describe("grey highlight colour", () => {
   it("is offered last in the swatch list", () => {
     expect(HIGHLIGHT_COLORS[HIGHLIGHT_COLORS.length - 1]).toBe("grey");
   });
+  it("orange follows yellow", () => {
+    expect(HIGHLIGHT_COLORS).toEqual(["yellow", "orange", "green", "blue", "pink", "purple", "grey"]);
+  });
 });
 
 describe("sectionSpan (highlights spanning spine items are clipped per section)", () => {

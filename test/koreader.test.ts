@@ -52,7 +52,7 @@ describe("annotationsFrom", () => {
 describe("mapColor", () => {
   it("maps every KOReader colour; unknown and missing -> yellow", () => {
     expect(KOREADER_COLORS).toEqual({
-      yellow: "yellow", orange: "yellow", gray: "yellow",
+      yellow: "yellow", orange: "orange", gray: "yellow",
       green: "green", olive: "green",
       cyan: "blue", blue: "blue",
       red: "pink",

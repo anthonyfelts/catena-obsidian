@@ -2,7 +2,7 @@ import { App, PluginSettingTab, Setting } from "obsidian";
 import type CatenaPlugin from "./main";
 import { parseFontSize } from "./core/fontSize";
 
-export type HighlightColor = "yellow" | "green" | "blue" | "pink" | "purple" | "grey";
+export type HighlightColor = "yellow" | "orange" | "green" | "blue" | "pink" | "purple" | "grey";
 
 export interface CatenaSettings {
   verseLinkTarget: "study-page" | "reader";
@@ -27,6 +27,7 @@ export const DEFAULT_SETTINGS: CatenaSettings = {
   kindleRoot: "/Volumes/Kindle",
   colors: {
     yellow: "#fff3a3",
+    orange: "#ffd2a1",
     green: "#c5f0a4",
     blue: "#a9d6ff",
     pink: "#ffc1da",

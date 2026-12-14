@@ -72,7 +72,7 @@
 - The file is unchanged afterwards (`verify` → All sources verified; no unsaved/modified indicator from just viewing).
 
 ## Highlight colours and blending
-- The reader's colour menu lists Yellow, Green, Blue, Pink, Purple, Grey; a Grey highlight shows a neutral grey tint and is saved as `color: grey`.
+- The reader's colour menu lists Yellow, Orange, Green, Blue, Pink, Purple, Grey; a Grey highlight shows a neutral grey tint and is saved as `color: grey`.
 - Light theme: black text under every colour stays fully black (no washed-out letters); only the page behind it tints.
 - Dark theme: light text under a highlight stays bright; the dark page behind it tints.
 - Reference-link underlines still show in both themes.

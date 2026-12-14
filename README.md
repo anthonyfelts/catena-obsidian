@@ -32,7 +32,7 @@ Greek data: STEP Bible (stepbible.org), CC BY 4.0.
 
 A highlight is its note, so deleting either deletes both. *Delete highlight* (right-click a highlight, or click a highlighted verse in a Bible) moves the note to the trash, asking first when it holds your own writing. It only ever touches `type: highlight` notes inside `Highlights/`, and never deletes permanently, whatever Obsidian's "Deleted files" setting says.
 
-KOReader colour -> Catena colour: yellow, orange, gray -> yellow; green, olive -> green; cyan, blue -> blue; red -> pink; purple -> purple; anything else -> yellow.
+KOReader colour -> Catena colour: yellow, gray -> yellow; orange -> orange; green, olive -> green; cyan, blue -> blue; red -> pink; purple -> purple; anything else -> yellow.
 
 `vendor/foliate-js` is vendored (MIT, see its LICENSE; commit in `vendor/foliate-js/VERSION`). The build stubs foliate's PDF backend (top-level await); EPUB paths bundle fine.
 

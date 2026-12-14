@@ -7,7 +7,8 @@
  * and re-hashed, and any difference is reported as an error.
  *
  * Colour map (KOReader highlight colour -> Catena colour; unknown or missing -> yellow):
- *   yellow, orange, gray -> yellow   (gray is KOReader's default on e-ink)
+ *   yellow, gray         -> yellow   (gray is KOReader's default on e-ink)
+ *   orange               -> orange
  *   green, olive         -> green
  *   cyan, blue           -> blue
  *   red                  -> pink
@@ -123,7 +124,7 @@ export function highlightEntryCount(sidecar: unknown): number {
 }
 
 export const KOREADER_COLORS: Record<string, HighlightColor> = {
-  yellow: "yellow", orange: "yellow", gray: "yellow",
+  yellow: "yellow", orange: "orange", gray: "yellow",
   green: "green", olive: "green",
   cyan: "blue", blue: "blue",
   red: "pink",
