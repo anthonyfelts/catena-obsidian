@@ -28,3 +28,10 @@ describe("grey highlight colour setting", () => {
     expect(mergeSettings({ lastHighlightColor: "grey" } as any).lastHighlightColor).toBe("grey");
   });
 });
+
+describe("orange highlight colour setting", () => {
+  it("has a default, and older saved colours gain it", () => {
+    expect(DEFAULT_SETTINGS.colors.orange).toMatch(/^#[0-9a-f]{6}$/);
+    expect(mergeSettings({ colors: { yellow: "#ffff00" } } as any).colors.orange).toBe(DEFAULT_SETTINGS.colors.orange);
+  });
+});
