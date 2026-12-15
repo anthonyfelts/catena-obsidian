@@ -23,7 +23,7 @@ export interface CatenaSettings {
 }
 
 export const DEFAULT_SETTINGS: CatenaSettings = {
-  verseLinkTarget: "study-page",
+  verseLinkTarget: "reader",
   kindleRoot: "/Volumes/Kindle",
   colors: {
     yellow: "#fff3a3",
@@ -66,7 +66,7 @@ export class CatenaSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Verse links open")
-      .setDesc("Where a Scripture link goes.")
+      .setDesc("Where a Scripture link in a book goes: the Bible reader at that verse (default), or the study page.")
       .addDropdown((d) =>
         d
           .addOption("study-page", "Study page")

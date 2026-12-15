@@ -35,3 +35,11 @@ describe("orange highlight colour setting", () => {
     expect(mergeSettings({ colors: { yellow: "#ffff00" } } as any).colors.orange).toBe(DEFAULT_SETTINGS.colors.orange);
   });
 });
+
+describe("verse link target", () => {
+  it("defaults to the reader; a saved choice is kept", () => {
+    expect(DEFAULT_SETTINGS.verseLinkTarget).toBe("reader");
+    expect(mergeSettings(null).verseLinkTarget).toBe("reader");
+    expect(mergeSettings({ verseLinkTarget: "study-page" } as any).verseLinkTarget).toBe("study-page");
+  });
+});
