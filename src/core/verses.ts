@@ -73,13 +73,13 @@ export function verseAtPoint(verses: SectionVerse[], cmp: (loc: Location) => num
 }
 
 /**
- * Verse shown at a point, with the book named as on study pages ("Psalm 23:4"); `cmp` as in verseAtPoint.
- * Between two verses (a chapter heading, say) it is the verse that follows.
+ * Chapter shown at a point, named as study pages are ("Psalm 23"); `cmp` as in verseAtPoint.
+ * Between two verses (a chapter heading, say) it is the chapter of the verse that follows.
  */
-export function verseLabelAtPoint(verses: SectionVerse[], cmp: (loc: Location) => number): string | null {
+export function chapterAtPoint(verses: SectionVerse[], cmp: (loc: Location) => number): string | null {
   const hit = verseAtPoint(verses, cmp);
   const next = verses[hit ? verses.indexOf(hit) + 1 : 0];
   const shown = next && (!hit || cmp(hit.end) <= 0) ? next : hit;
   const v = shown && parseVerseKey(shown.key);
-  return v ? `${noteName(v.book, v.chapter)}:${v.verse}` : null;
+  return v ? noteName(v.book, v.chapter) : null;
 }

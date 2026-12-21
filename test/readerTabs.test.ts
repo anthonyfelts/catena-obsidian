@@ -79,13 +79,13 @@ describe("reader tab title", () => {
     };
     return { l, show };
   }
-  it("shows book, chapter and verse, then the Bible, and follows the page", async () => {
+  it("shows book and chapter, then the Bible, and follows the page", async () => {
     const { l, show } = reader();
     expect(l.view.getDisplayText()).toBe("NASB 2020");
     await show(0);
-    expect(l.view.getDisplayText()).toBe("Matthew 12:1 NASB 2020");
+    expect(l.view.getDisplayText()).toBe("Matthew 12 NASB 2020");
     await show(1);
-    expect(l.view.getDisplayText()).toBe("Matthew 13:1 NASB 2020");
+    expect(l.view.getDisplayText()).toBe("Matthew 13 NASB 2020");
     expect(l.updateHeader).toHaveBeenCalledTimes(2);
     await show(1);
     expect(l.updateHeader).toHaveBeenCalledTimes(2);
