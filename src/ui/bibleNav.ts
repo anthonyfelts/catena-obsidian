@@ -33,14 +33,14 @@ export const verseMenuActions: {
 } = {};
 
 /** Open the reader for a Bible translation at a verse ("Romans 8:28"). */
-export async function openVerse(plugin: CatenaPlugin, key: string, translationId?: string): Promise<ReaderView | null> {
+export async function openVerse(plugin: CatenaPlugin, key: string, translationId?: string, newTab = false): Promise<ReaderView | null> {
   const v = parseVerseKey(key);
   if (!v) {
     new Notice(`Catena: "${key}" is not a verse reference.`);
     return null;
   }
   const id = translationId ?? (await plugin.store.settings()).default_translation;
-  return openReader(plugin, id, { verse: verseKey(v.book, v.chapter, v.verse) });
+  return openReader(plugin, id, { verse: verseKey(v.book, v.chapter, v.verse) }, newTab);
 }
 
 /** Open a study page at a verse anchor; never creates a note (Notice when the page is missing). */
@@ -71,8 +71,10 @@ export class GoToVerseModal extends Modal {
     for (const t of this.translations) this.select.createEl("option", { text: t.label, value: t.id });
     const go = row.createEl("button", { text: "Go", cls: "mod-cta" });
     go.onclick = () => void this.submit();
+    const tab = row.createEl("button", { text: "New tab", attr: { "aria-label": "Open in a new tab (Cmd/Ctrl+Enter)" } });
+    tab.onclick = () => void this.submit(true);
     this.input.onkeydown = (e) => {
-      if (e.key === "Enter") { e.preventDefault(); void this.submit(); }
+      if (e.key === "Enter") { e.preventDefault(); void this.submit(e.metaKey || e.ctrlKey); }
     };
     this.input.focus();
   }
@@ -81,7 +83,7 @@ export class GoToVerseModal extends Modal {
     this.contentEl.empty();
   }
 
-  private async submit(): Promise<void> {
+  private async submit(newTab = false): Promise<void> {
     const t = parseTyped(this.input.value);
     if (!t) {
       new Notice(`Catena: cannot read "${this.input.value}" as a verse (try "Rom 8:28").`);
@@ -89,7 +91,7 @@ export class GoToVerseModal extends Modal {
     }
     this.close();
     try {
-      await openVerse(this.plugin, verseKey(t.book, t.chapter, t.verse), this.select.value || undefined);
+      await openVerse(this.plugin, verseKey(t.book, t.chapter, t.verse), this.select.value || undefined, newTab);
     } catch (e) {
       console.error("Catena go to verse:", e);
     }

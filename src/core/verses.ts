@@ -1,5 +1,5 @@
 /** Pure verse helpers over a VerseMap. */
-import { BOOKS } from "./canon";
+import { BOOKS, noteName } from "./canon";
 import { parseVerseKey } from "./deeplink";
 import type { Location, Target, VerseMap } from "./types";
 
@@ -70,4 +70,16 @@ export function verseAtPoint(verses: SectionVerse[], cmp: (loc: Location) => num
     if (cmp(verses[mid].start) <= 0) { found = mid; lo = mid + 1; } else hi = mid - 1;
   }
   return found < 0 ? null : verses[found];
+}
+
+/**
+ * Chapter shown at a point, named as study pages are ("Psalm 23"); `cmp` as in verseAtPoint.
+ * Between two verses (a chapter heading, say) it is the chapter of the verse that follows.
+ */
+export function chapterAtPoint(verses: SectionVerse[], cmp: (loc: Location) => number): string | null {
+  const hit = verseAtPoint(verses, cmp);
+  const next = verses[hit ? verses.indexOf(hit) + 1 : 0];
+  const shown = next && (!hit || cmp(hit.end) <= 0) ? next : hit;
+  const v = shown && parseVerseKey(shown.key);
+  return v ? noteName(v.book, v.chapter) : null;
 }

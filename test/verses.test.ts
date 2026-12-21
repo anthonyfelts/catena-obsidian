@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseTyped } from "../src/core/canon";
-import { cachedSectionVerses, parseVerseKey, sectionVerses, verseAtPoint, verseKey, versesInRange } from "../src/core/verses";
+import { cachedSectionVerses, chapterAtPoint, parseVerseKey, sectionVerses, verseAtPoint, verseKey, versesInRange } from "../src/core/verses";
 import type { Location, Target, VerseMap } from "../src/core/types";
 
 const loc = (spine: number, n: number): Location => ({ spine, href: `s${spine}.xhtml`, path: "/p", text: 1, offset: n });
@@ -63,6 +63,25 @@ describe("sectionVerses / verseAtPoint", () => {
     expect(at(4)).toBe("Revelation 1:3");
     expect(at(1000)).toBe("Revelation 1:10");
     expect(verseAtPoint([], () => 0)).toBeNull();
+  });
+});
+
+describe("chapterAtPoint", () => {
+  // each verse covers [2n, 2n+1); a chapter heading sits between chapters
+  const sv = sectionVerses(mkMap({ 22: [1, 2], 23: [1, 2] }, "Psalms"), 3);
+  const at = (p: number) => chapterAtPoint(sv, (l) => l.offset - p);
+  it("names the chapter at the point, as study pages do", () => {
+    expect(at(0)).toBe("Psalm 22");
+    expect(at(2.5)).toBe("Psalm 22");
+    expect(at(6)).toBe("Psalm 23");
+  });
+  it("on a chapter heading names the chapter below it", () => {
+    expect(at(-1)).toBe("Psalm 22");
+    expect(at(3.5)).toBe("Psalm 23");
+  });
+  it("after the last verse keeps it; no verses gives null", () => {
+    expect(at(99)).toBe("Psalm 23");
+    expect(chapterAtPoint([], () => 0)).toBeNull();
   });
 });
 
