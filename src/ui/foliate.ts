@@ -10,6 +10,7 @@ export interface TocItem { label: string; href: string; subitems?: TocItem[] }
 
 export interface FoliateSection {
   id: string;
+  resolveHref?(href: string): string;
   linear?: string;
   cfi?: string;
   createDocument?: () => Promise<Document>;
@@ -19,6 +20,7 @@ export interface FoliateBook {
   sections: FoliateSection[];
   toc?: TocItem[];
   metadata?: { title?: unknown; language?: unknown };
+  loadText?(href: string): Promise<string | null> | null;
   /** Revokes the loader's object URLs. */
   destroy?(): void;
   resolveHref(href: string): { index: number; anchor: (doc: Document) => Element | Range | number | null } | null;
@@ -95,4 +97,12 @@ export function ensureFoliate(): Promise<void> {
       loading = null;
     }
   })());
+}
+
+/** Open an EPUB for its text only, without a view. The caller calls `destroy()`. */
+export async function openEpub(bytes: ArrayBuffer, name: string): Promise<FoliateBook> {
+  await ensureFoliate();
+  // @ts-ignore untyped vendored ES module
+  const { makeBook } = await import("../../vendor/foliate-js/view.js");
+  return makeBook(new File([bytes], name, { type: "application/epub+zip" })) as Promise<FoliateBook>;
 }

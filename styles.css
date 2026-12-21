@@ -171,6 +171,19 @@
 .catena-vp-section { margin-bottom: var(--size-4-3); }
 .catena-vp-section-title { font-weight: var(--font-semibold); color: var(--text-muted); margin-bottom: var(--size-4-1); }
 .catena-vp-ref { margin-bottom: var(--size-4-2); }
+.catena-vp { position: relative; }
+
+/* commentary in the verse panel */
+.catena-cm-label { font-weight: var(--font-semibold); color: var(--text-muted); }
+.catena-cm-text { color: var(--text-normal); line-height: var(--line-height-normal); user-select: text; overflow-wrap: anywhere; }
+.catena-cm-text p { margin: 0 0 var(--size-4-2); }
+.catena-cm-text .catena-cm-heading { font-weight: var(--font-semibold); }
+.catena-cm-text table { display: block; overflow-x: auto; }
+.catena-cm-text td, .catena-cm-text th { padding: 0 var(--size-4-2) 0 0; vertical-align: top; }
+.catena-cm-text.is-short { max-height: 18em; overflow: hidden; mask-image: linear-gradient(to bottom, black 75%, transparent); }
+.catena-cm-note { text-decoration: none; }
+.catena-cm-foot { display: flex; align-items: center; justify-content: space-between; margin-top: var(--size-4-1); }
+.catena-cm-open { margin-left: auto; }
 /* Live Preview: the rows are block widgets under the verse line, so no negative pull-up */
 .markdown-source-view .catena-sp-row { margin-top: 0; }
 
