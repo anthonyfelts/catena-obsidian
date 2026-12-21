@@ -108,3 +108,12 @@
 
 - In *Cited in*, each source's header shows its count, e.g. "Anchor Bible Dictionary (22)". Click it (or Tab to it and press Enter/Space) → the group folds; click again → it opens, keeping any "Show more" pages.
 - Fold the ABD, move to another verse and open a study page row → the ABD stays folded everywhere; reload Obsidian → still folded. Unfolding it anywhere unfolds it everywhere on the next render.
+
+## Commentary in the verse panel
+
+- Matthew 12:43, 12:44 and 12:45 → *Commentary* is the first section, and *NICNT Matthew - France* shows the whole 12:43-45 write-up (three paragraphs), stopping before verse 46.
+- Revelation 6:5 → Beale and Gregg; Matthew 1:23 → France and Beale & Carson; Genesis 1:1 → no *Commentary* section.
+- A long section is shortened with *Show all*; *Open in book* opens the reader at the section's heading.
+- Click a footnote number → the note pops up; click elsewhere → it closes. Click a verse reference → the panel moves to that verse.
+- Fold a book, move to another verse and reload Obsidian → it stays folded.
+- In the reader itself, footnote numbers still open the same popup.

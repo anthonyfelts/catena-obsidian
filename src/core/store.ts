@@ -4,6 +4,7 @@ import type {
 } from "./types";
 import type { BdagEntry, BdagIndex, GreekChapter, LemmaInfo } from "./greek";
 import type { DictArticle, DictCite, DictIndex } from "./dictionary";
+import type { SectionsFile } from "./commentary";
 import { FM_RE, KINDLE_RE, NOTES_RE } from "./noteStructure";
 
 export interface VaultIO {
@@ -178,6 +179,11 @@ export class Store {
       if (!(await this.io.exists(path))) return null;
       return JSON.parse(await this.io.read(path)) as T;
     });
+  }
+
+  /** Verse sections of a commentary, or null for a book imported before they existed. */
+  sections(bookId: string): Promise<SectionsFile | null> {
+    return this.jsonOrNull<SectionsFile>(`_system/books/${bookId}/sections.json`);
   }
 
   greekChapter(book: string, chapter: number): Promise<GreekChapter | null> {

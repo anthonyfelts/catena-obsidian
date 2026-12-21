@@ -5,7 +5,8 @@ import type { BookInfo, Location } from "../core/types";
 import { parseVerseKey, type ReaderTarget } from "../core/deeplink";
 import { bodyOf, rangeOf } from "../core/location";
 import { locationOfPoint, locationsOfRange } from "../core/rangeLocations";
-import { footnoteBlock, footnoteParagraphs, isNoteref } from "../core/footnotes";
+import { isNoteref } from "../core/footnotes";
+import { footnoteAt, openFootnotePopup } from "./footnotePopup";
 import { attachVerseMenu } from "./bibleNav";
 import { attachReaderRefs, type RefLayer } from "./readerRefs";
 import { attachReaderHighlights, type HighlightLayer } from "./readerHighlights";
@@ -396,47 +397,22 @@ export class ReaderView extends ItemView {
 
   private async showFootnote(a: HTMLAnchorElement, href: string): Promise<void> {
     try {
-      const resolved = this.view.book.resolveHref(href);
-      if (!resolved || resolved.index < 0) return void this.view.goTo(href);
-      const { index, anchor } = resolved;
-      const rendered = this.view.renderer.getContents().find((c) => c.index === index);
-      const doc = rendered?.doc ?? (await this.view.book.sections[index].createDocument?.());
-      const target = doc ? anchor(doc) : null;
-      const el = target instanceof Element ? target
-        : target instanceof Range ? (target.startContainer as Element).parentElement ?? null : null;
-      const block = el ? footnoteBlock(el) : null;
-      const paras = block ? footnoteParagraphs(block) : [];
+      const book = this.view.book;
+      const paras = await footnoteAt(book, href, async (index) =>
+        this.view.renderer.getContents().find((c) => c.index === index)?.doc ?? book.sections[index].createDocument?.());
       if (!paras.length) return void this.view.goTo(href);
-      this.openPopover(a, paras, href);
+      this.closePopover();
+      // the link's rect is relative to its iframe
+      const fr = (a.ownerDocument.defaultView?.frameElement as HTMLElement | null)?.getBoundingClientRect();
+      const lr = a.getBoundingClientRect();
+      const at = { left: (fr?.left ?? 0) + lr.left, bottom: (fr?.top ?? 0) + lr.bottom };
+      this.popover = openFootnotePopup(this.contentEl, at, paras, () => {
+        this.closePopover();
+        void this.view.goTo(href);
+      });
     } catch (err) {
       console.error("Catena footnote:", err);
     }
-  }
-
-  private openPopover(a: HTMLAnchorElement, paras: string[], href: string): void {
-    this.closePopover();
-    const pop = this.contentEl.createDiv({ cls: "popover hover-popover catena-footnote" });
-    const body = pop.createDiv({ cls: "catena-footnote-body" });
-    for (const p of paras) body.createEl("p", { text: p });
-    const go = pop.createEl("a", { cls: "catena-footnote-go", text: "Go to note", href: "#" });
-    go.onclick = (ev) => {
-      ev.preventDefault();
-      this.closePopover();
-      void this.view.goTo(href);
-    };
-    this.popover = pop;
-
-    // position below the link: the link rect is relative to its iframe
-    const frame = a.ownerDocument.defaultView?.frameElement as HTMLElement | null;
-    const fr = frame?.getBoundingClientRect();
-    const lr = a.getBoundingClientRect();
-    const cr = this.contentEl.getBoundingClientRect();
-    const x = (fr?.left ?? 0) + lr.left - cr.left;
-    const y = (fr?.top ?? 0) + lr.bottom - cr.top + 4;
-    const width = Math.min(420, cr.width - 16);
-    pop.style.width = `${width}px`;
-    pop.style.left = `${Math.max(8, Math.min(x, cr.width - width - 8))}px`;
-    pop.style.top = `${Math.max(8, Math.min(y, cr.height - 80))}px`;
   }
 
   private closePopover(): void {

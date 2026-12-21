@@ -8,7 +8,10 @@ import { effectiveRefs, isGuessed } from "../core/refsindex";
 import type { Ref } from "../core/types";
 import { refsInSpine, verseAtLine } from "../core/versePanel";
 import { cachedSectionVerses, parseVerseKey, verseAtPoint, verseKey } from "../core/verses";
+import { BookTexts } from "../core/bookText";
 import { openStudyPage } from "./bibleNav";
+import { renderCommentary } from "./commentary";
+import { openEpub } from "./foliate";
 import { renderGreekLine } from "./greekLine";
 import { ReaderView } from "./ReaderView";
 import { pageData, renderCites, renderHighlights, renderNotes, renderXrefs } from "./verseSections";
@@ -30,6 +33,14 @@ export class VersePanel extends ItemView {
   private follow = debounce(() => void this.followActive().catch(console.error), 150, true);
   private followed: unknown = null;
   private followToken = 0;
+  /** Commentaries opened for their text; released when the panel closes. */
+  private texts = new BookTexts(async (bookId) => {
+    const info = (await this.plugin.store.books()).find((b) => b.bookId === bookId);
+    if (!info) throw new Error(`unknown book ${bookId}`);
+    return openEpub(await this.plugin.io.readBinary(info.epubPath), `${bookId}.epub`);
+  });
+  /** Commentary sections expanded on the current verse. */
+  private expanded = new Set<string>();
 
   constructor(leaf: WorkspaceLeaf, private plugin: CatenaPlugin) {
     super(leaf);
@@ -45,6 +56,10 @@ export class VersePanel extends ItemView {
     this.registerEvent(ws.on("active-leaf-change", (leaf) => this.attach(leaf)));
     this.register(this.plugin.highlights.onChange(() => this.schedule()));
     this.register(this.plugin.linkIndex.onChange(() => this.schedule()));
+    this.registerDomEvent(document, "pointerdown", (e) => {
+      const pop = this.contentEl.querySelector(".catena-footnote");
+      if (pop && !pop.contains(e.target as Node)) pop.remove();
+    });
     this.attach(ws.getMostRecentLeaf());
     this.schedule();
   }
@@ -56,12 +71,14 @@ export class VersePanel extends ItemView {
     this.token++;
     this.stopFollow?.();
     this.stopFollow = null;
+    this.texts.release();
   }
 
   /** Show a specific verse (verse menu, Reading-view click, editor cursor). */
   setVerse(key: string): void {
     if (this.state.kind === "verse" && this.state.key === key) return; // no-op: keep expansion and scroll
     this.state = { kind: "verse", key };
+    this.expanded.clear();
     this.schedule();
   }
 
@@ -133,7 +150,7 @@ export class VersePanel extends ItemView {
     try {
       if (this.state.kind === "empty") out.createDiv({ cls: "catena-vp-hint", text: this.state.hint ?? HINT_SELECT });
       else if (this.state.kind === "refs") await this.renderRefs(out, this.state.refs);
-      else await this.renderVerse(out, this.state.key);
+      else await this.renderVerse(out, this.state.key, () => token === this.token);
     } catch (e) {
       console.error("Catena verse panel:", e);
       out.empty();
@@ -144,7 +161,7 @@ export class VersePanel extends ItemView {
     this.contentEl.append(...Array.from(out.childNodes));
   }
 
-  private async renderVerse(out: HTMLElement, key: string): Promise<void> {
+  private async renderVerse(out: HTMLElement, key: string, isCurrent: () => boolean): Promise<void> {
     const v = parseVerseKey(key);
     if (!v) return void out.createDiv({ cls: "catena-vp-hint", text: key });
     out.createDiv({ cls: "catena-vp-title", text: key });
@@ -156,6 +173,14 @@ export class VersePanel extends ItemView {
       if (!n) body.createDiv({ cls: "catena-vp-none", text: "None" });
       return body;
     };
+    // the text itself arrives later; everything below does not wait for it
+    const commentary = createDiv({ cls: "catena-vp-section" });
+    const title = commentary.createDiv({ cls: "catena-vp-section-title" });
+    const found = await renderCommentary(this.plugin, commentary.createDiv({ cls: "catena-sp-panel" }), key, {
+      texts: this.texts, host: this.contentEl, isCurrent, onVerse: (k) => this.setVerse(k), expanded: this.expanded,
+    }).catch((e) => { console.error("Catena commentary:", e); return 0; });
+    title.textContent = `Commentary (${found})`;
+    if (found) out.append(commentary);
     const highlights = this.plugin.highlights.forVerse(key);
     await renderHighlights(this.plugin, section("Your highlights", highlights.length), key);
     const notes = data.notes[key] ?? [];

@@ -97,7 +97,7 @@ function rememberCollapsed(plugin: CatenaPlugin, source: string, collapsed: bool
  * One titled, paged, collapsible group of cites; `drawItem` renders a single item into `list`.
  * `source` keys the remembered collapsed state. A collapsed group draws nothing until expanded.
  */
-function renderGroup<T>(
+export function renderGroup<T>(
   plugin: CatenaPlugin,
   panel: HTMLElement,
   source: string,
