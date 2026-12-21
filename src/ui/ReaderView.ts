@@ -7,6 +7,7 @@ import { bodyOf, rangeOf } from "../core/location";
 import { locationOfPoint, locationsOfRange } from "../core/rangeLocations";
 import { isNoteref } from "../core/footnotes";
 import { footnoteAt, openFootnotePopup } from "./footnotePopup";
+import { cachedSectionVerses, chapterAtPoint } from "../core/verses";
 import { attachVerseMenu } from "./bibleNav";
 import { attachReaderRefs, type RefLayer } from "./readerRefs";
 import { attachReaderHighlights, type HighlightLayer } from "./readerHighlights";
@@ -54,6 +55,9 @@ export class ReaderView extends ItemView {
   view!: FoliateView;
 
   private lastCfi: string | undefined;
+  /** Chapter at the top of the page in a Bible, for the tab title. */
+  private chapter: string | null = null;
+  private titleToken = 0;
   private readyPromise: Promise<void> = Promise.resolve();
   private loadToken = 0;
   private sectionCbs = new Set<(index: number, doc: Document) => void>();
@@ -82,7 +86,8 @@ export class ReaderView extends ItemView {
   }
 
   getDisplayText(): string {
-    return this.info?.name ?? this.info?.title ?? "Reader";
+    const name = this.info?.name ?? this.info?.title ?? "Reader";
+    return this.chapter ? `${name} ${this.chapter}` : name;
   }
 
   getIcon(): string {
@@ -104,6 +109,8 @@ export class ReaderView extends ItemView {
         this.bookId = info.bookId;
         this.info = info;
         this.lastCfi = s.position;
+        this.chapter = null;
+        this.titleToken++;
         this.readyPromise = this.loadBook(info, s.position);
       } else {
         pendingTargets.delete(s.bookId);
@@ -147,6 +154,7 @@ export class ReaderView extends ItemView {
     this.resultsEl = this.contentEl.createDiv({ cls: "catena-reader-results is-hidden" });
     this.host = this.contentEl.createDiv({ cls: "catena-reader-host" });
 
+    this.addAction("copy-plus", "Open another tab here", () => void this.duplicate().catch(console.error));
     this.addAction("plus", "Larger text", () => this.changeFontSize(10));
     this.addAction("minus", "Smaller text", () => this.changeFontSize(-10));
     this.flowAction = this.addAction("book-open", "Toggle scrolled/paginated", () => this.toggleFlow());
@@ -364,11 +372,43 @@ export class ReaderView extends ItemView {
     this.lastCfi = detail.cfi;
     this.emit(this.relocateCbs);
     this.savePosition();
+    void this.updateTitle().catch(console.error);
     const href = detail.tocItem?.href;
     if (href && Array.from(this.tocSelect.options).some((o) => o.value === href)) this.tocSelect.value = href;
     if (typeof detail.fraction === "number" && !this.statusEl.dataset.search) {
       this.statusEl.setText(`${Math.round(detail.fraction * 100)}%`);
     }
+  }
+
+  /** Keep the tab title on the chapter being read (Bibles only). */
+  private async updateTitle(): Promise<void> {
+    if (this.info?.kind !== "bible") return;
+    const token = ++this.titleToken;
+    const range = this.view?.lastLocation?.range;
+    const loc = this.currentLocation();
+    const doc = range?.startContainer.ownerDocument;
+    if (!range || !loc || !doc) return;
+    const map = await this.plugin.store.versemap(this.info.translationId ?? this.bookId);
+    if (token !== this.titleToken) return;
+    const chapter = chapterAtPoint(cachedSectionVerses(map, loc.spine), (l) => {
+      const r = rangeOf(doc, l, l);
+      return r ? r.compareBoundaryPoints(Range.START_TO_START, range) : 1;
+    });
+    if (!chapter || chapter === this.chapter) return; // front matter has no verses: keep the last chapter
+    this.chapter = chapter;
+    // not in Obsidian's public types: redraws the tab header, and the title above the page
+    (this.leaf as unknown as { updateHeader?: () => void }).updateHeader?.();
+    (this as unknown as { titleEl?: HTMLElement }).titleEl?.setText(this.getDisplayText());
+  }
+
+  /** Open this book in another tab, at the same place. */
+  async duplicate(): Promise<void> {
+    const state = this.getState();
+    if (!state.bookId) return;
+    const { workspace } = this.plugin.app;
+    const leaf = workspace.getLeaf("tab");
+    await leaf.setViewState({ type: VIEW_TYPE_READER, state, active: true });
+    await workspace.revealLeaf(leaf);
   }
 
   private async persistPosition(): Promise<void> {
@@ -545,6 +585,17 @@ ${dark ? `img { background-color: #fff !important; }` : ""}
 }
 
 /** Open (or reuse) a reader for `bookId`, optionally at `target`. */
+/** Tabs showing `bookId`, the last used first. */
+function readerLeaves(plugin: CatenaPlugin, bookId: string): WorkspaceLeaf[] {
+  const { workspace } = plugin.app;
+  const recent = workspace.getMostRecentLeaf();
+  // activeTime is not in Obsidian's public types
+  const used = (l: WorkspaceLeaf) => (l === recent ? Infinity : (l as unknown as { activeTime?: number }).activeTime ?? 0);
+  return workspace.getLeavesOfType(VIEW_TYPE_READER)
+    .filter((l) => l.getViewState().state?.bookId === bookId)
+    .sort((a, b) => (used(a) === used(b) ? 0 : used(b) - used(a)));
+}
+
 export async function openReader(
   plugin: CatenaPlugin, bookId: string, target?: ReaderTarget, newLeaf = false,
 ): Promise<ReaderView> {
@@ -555,7 +606,7 @@ export async function openReader(
     throw new Error(`unknown book ${bookId}`);
   }
   if (!newLeaf) {
-    for (const leaf of workspace.getLeavesOfType(VIEW_TYPE_READER)) {
+    for (const leaf of readerLeaves(plugin, bookId)) {
       await leaf.loadIfDeferred?.();
       const v = leaf.view;
       if (v instanceof ReaderView && v.bookId === bookId) {

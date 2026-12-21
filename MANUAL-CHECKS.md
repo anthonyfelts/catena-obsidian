@@ -117,3 +117,10 @@
 - Click a footnote number → the note pops up; click elsewhere → it closes. Click a verse reference → the panel moves to that verse.
 - Fold a book, move to another verse and reload Obsidian → it stays folded.
 - In the reader itself, footnote numbers still open the same popup.
+
+## Bible tabs
+
+- Open the NASB at Matthew 12 → the tab reads "NASB 2020 Matthew 12"; scroll or jump to chapter 13 → it changes. Commentary tabs keep the book's name.
+- Click *Open another tab here* at the top of a reader → a second tab opens at the same place; each tab moves on its own.
+- *Go to verse…* → *New tab* (or Cmd/Ctrl+Enter) opens the verse in a new tab; *Go* uses the tab last used.
+- Restart Obsidian → both tabs return at their own places.
