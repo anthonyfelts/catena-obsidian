@@ -120,7 +120,7 @@
 
 ## Bible tabs
 
-- Open the NASB at Matthew 12 → the tab reads "NASB 2020 Matthew 12"; scroll or jump to chapter 13 → it changes. Commentary tabs keep the book's name.
+- Open the NASB at Matthew 12:1 → the tab reads "Matthew 12:1 NASB 2020"; scroll → it follows the verse at the top of the page. Commentary tabs keep the book's name.
 - Click *Open another tab here* at the top of a reader → a second tab opens at the same place; each tab moves on its own.
 - *Go to verse…* → *New tab* (or Cmd/Ctrl+Enter) opens the verse in a new tab; *Go* uses the tab last used.
 - Restart Obsidian → both tabs return at their own places.

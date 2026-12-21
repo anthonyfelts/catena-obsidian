@@ -7,7 +7,7 @@ import { bodyOf, rangeOf } from "../core/location";
 import { locationOfPoint, locationsOfRange } from "../core/rangeLocations";
 import { isNoteref } from "../core/footnotes";
 import { footnoteAt, openFootnotePopup } from "./footnotePopup";
-import { cachedSectionVerses, chapterAtPoint } from "../core/verses";
+import { cachedSectionVerses, verseLabelAtPoint } from "../core/verses";
 import { attachVerseMenu } from "./bibleNav";
 import { attachReaderRefs, type RefLayer } from "./readerRefs";
 import { attachReaderHighlights, type HighlightLayer } from "./readerHighlights";
@@ -55,8 +55,8 @@ export class ReaderView extends ItemView {
   view!: FoliateView;
 
   private lastCfi: string | undefined;
-  /** Chapter at the top of the page in a Bible, for the tab title. */
-  private chapter: string | null = null;
+  /** Verse at the top of the page in a Bible, for the tab title. */
+  private verseLabel: string | null = null;
   private titleToken = 0;
   private readyPromise: Promise<void> = Promise.resolve();
   private loadToken = 0;
@@ -87,7 +87,7 @@ export class ReaderView extends ItemView {
 
   getDisplayText(): string {
     const name = this.info?.name ?? this.info?.title ?? "Reader";
-    return this.chapter ? `${name} ${this.chapter}` : name;
+    return this.verseLabel ? `${this.verseLabel} ${name}` : name;
   }
 
   getIcon(): string {
@@ -109,7 +109,7 @@ export class ReaderView extends ItemView {
         this.bookId = info.bookId;
         this.info = info;
         this.lastCfi = s.position;
-        this.chapter = null;
+        this.verseLabel = null;
         this.titleToken++;
         this.readyPromise = this.loadBook(info, s.position);
       } else {
@@ -380,7 +380,7 @@ export class ReaderView extends ItemView {
     }
   }
 
-  /** Keep the tab title on the chapter being read (Bibles only). */
+  /** Keep the tab title on the verse at the top of the page (Bibles only). */
   private async updateTitle(): Promise<void> {
     if (this.info?.kind !== "bible") return;
     const token = ++this.titleToken;
@@ -390,12 +390,12 @@ export class ReaderView extends ItemView {
     if (!range || !loc || !doc) return;
     const map = await this.plugin.store.versemap(this.info.translationId ?? this.bookId);
     if (token !== this.titleToken) return;
-    const chapter = chapterAtPoint(cachedSectionVerses(map, loc.spine), (l) => {
+    const label = verseLabelAtPoint(cachedSectionVerses(map, loc.spine), (l) => {
       const r = rangeOf(doc, l, l);
       return r ? r.compareBoundaryPoints(Range.START_TO_START, range) : 1;
     });
-    if (!chapter || chapter === this.chapter) return; // front matter has no verses: keep the last chapter
-    this.chapter = chapter;
+    if (!label || label === this.verseLabel) return; // front matter has no verses: keep the last one
+    this.verseLabel = label;
     // not in Obsidian's public types: redraws the tab header, and the title above the page
     (this.leaf as unknown as { updateHeader?: () => void }).updateHeader?.();
     (this as unknown as { titleEl?: HTMLElement }).titleEl?.setText(this.getDisplayText());
