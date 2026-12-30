@@ -1,5 +1,5 @@
 /** Wires the import jobs to Obsidian. */
-import { MarkdownView, normalizePath, Platform, requestUrl } from "obsidian";
+import { MarkdownView, type App, normalizePath, Platform, requestUrl } from "obsidian";
 import workerCode from "virtual:catena-worker";
 import importer from "virtual:catena-importer";
 import type CatenaPlugin from "../main";
@@ -38,15 +38,17 @@ export function downloadsOf(plugin: CatenaPlugin): Downloads {
   });
 }
 
+/** Save what open editors still hold for `path`. */
+export async function flushEditors(app: App, path: string): Promise<void> {
+  for (const leaf of app.workspace.getLeavesOfType("markdown")) {
+    if (leaf.view instanceof MarkdownView && leaf.view.file?.path === path) await leaf.view.save();
+  }
+}
+
 export function jobDeps(plugin: CatenaPlugin): Deps {
-  const flush = async (path: string) => {
-    for (const leaf of plugin.app.workspace.getLeavesOfType("markdown")) {
-      if (leaf.view instanceof MarkdownView && leaf.view.file?.path === path) await leaf.view.save();
-    }
-  };
   return {
     io: plugin.io,
-    writer: new ImportWriter(plugin.io, { flush }),
+    writer: new ImportWriter(plugin.io, { flush: (path) => flushEditors(plugin.app, path) }),
     downloads: downloadsOf(plugin),
     run: workerRunner(makeWorker, importer.files),
     savePending: async (p) => {

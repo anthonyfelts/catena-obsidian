@@ -83,7 +83,26 @@ export class CatenaSettingTab extends PluginSettingTab {
           b.setButtonText(bibles.length ? "Open" : "Set up").onClick(() => this.plugin.openSetup(undefined, () => this.display()));
           if (!bibles.length) b.setCta();
         });
+      if (bibles.length) void this.displayBooks(el, bibles[0].id).catch(console.error);
     });
+  }
+
+  private async displayBooks(el: HTMLElement, defaultBible: string): Promise<void> {
+    const again = () => this.display();
+    new Setting(el)
+      .setName("Books")
+      .setDesc("Commentaries and other books in this vault. Your EPUB files are copied into it and never leave this computer.")
+      .addButton((b) => b.setButtonText("Add a book").setCta().onClick(() => this.plugin.addBook(again)));
+    const list = el.createDiv({ cls: "catena-books" });
+    const books = (await this.plugin.store.books()).sort((a, b) => a.kind.localeCompare(b.kind) || (a.name ?? a.title).localeCompare(b.name ?? b.title));
+    for (const book of books) {
+      const row = new Setting(list).setName(book.name ?? book.title);
+      if (book.kind === "bible") {
+        row.setDesc(book.bookId === defaultBible ? "Bible (default)" : "Bible");
+        if (book.bookId === defaultBible) continue;
+      } else row.addButton((b) => b.setButtonText("Edit").onClick(() => this.plugin.editBook(book, again)));
+      row.addButton((b) => b.setButtonText("Remove").onClick(() => this.plugin.removeBook(book, again)));
+    }
   }
 
   display(): void {

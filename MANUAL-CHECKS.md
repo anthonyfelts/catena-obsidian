@@ -133,3 +133,13 @@
 - Settings → *Default Bible* → another Bible → the question names the number of pages and the missing verses; *Cancel* changes nothing.
 - Type in a study page's Notes while the default Bible changes → nothing typed is lost.
 - Force quit Obsidian during "Writing to the vault" → the next start offers *Finish now*, and *Verify sources* then finds no problems.
+
+## Add, edit and remove books
+
+- *Add a book* → nothing is preselected, and *Add* stays off until a file, a title and a kind (with its Bible book) are chosen. Afterwards the counts of references and commentary sections are shown.
+- Choose a Bible → *Add translation*; the default Bible stays the same. Choose a file that is already imported → its name is shown and *Add* stays off.
+- Settings → *Edit* a commentary, give it the wrong Bible book, then the right one → its commentary is back on the right verses, and highlights and notes are unchanged.
+- *Remove* a book that is open in the reader → its tab closes, and it disappears from *Commentary* and *Cited in* at once. Its files are in the trash, and its highlights stay.
+- *Remove* a book whose note has your own words → the note is kept and the message says so.
+- Add a removed book with the same title → its highlights show in the reader again.
+- The default Bible has no *Remove* button.

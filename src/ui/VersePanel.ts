@@ -74,6 +74,12 @@ export class VersePanel extends ItemView {
     this.texts.release();
   }
 
+  /** Books were added, changed or removed. */
+  reload(): void {
+    this.texts.release();
+    this.schedule();
+  }
+
   /** Show a specific verse (verse menu, Reading-view click, editor cursor). */
   setVerse(key: string): void {
     if (this.state.kind === "verse" && this.state.key === key) return; // no-op: keep expansion and scroll

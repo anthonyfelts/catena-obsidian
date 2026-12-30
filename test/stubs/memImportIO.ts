@@ -31,6 +31,15 @@ export function memImportIO(init: Record<string, string> = {}) {
     rename: async (a: string, b: string) => { const d = need(a); changed(b); files.delete(a); files.set(b, d); },
     remove: async (p: string) => { need(p); files.delete(p); },
     trash: async (p: string) => { files.delete(p); },
+    /** Paths moved to the trash, in order. */
+    trashed: [] as string[],
+    trashPath: async (p: string) => {
+      const hit = [...files.keys()].filter((k) => k === p || k.startsWith(`${p}/`));
+      if (!hit.length) throw new Error(`ENOENT ${p}`);
+      if (io.failOn === p) throw new Error("disk full");
+      hit.forEach((k) => files.delete(k));
+      io.trashed.push(p);
+    },
     mkdir: async () => {},
     process: async (p: string, fn: (s: string) => string) => { const n = fn(text(p)); changed(p); files.set(p, bytes(n)); return n; },
   };

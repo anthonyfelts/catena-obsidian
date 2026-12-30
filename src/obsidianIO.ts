@@ -57,6 +57,12 @@ export function obsidianIO(app: App): ImportIO {
       const option = (vault as unknown as { getConfig?: (key: string) => unknown }).getConfig?.("trashOption");
       await vault.trash(f, option !== "local");
     },
+    async trashPath(path) {
+      const f = vault.getAbstractFileByPath(n(path));
+      const option = (vault as unknown as { getConfig?: (key: string) => unknown }).getConfig?.("trashOption");
+      if (f) return vault.trash(f, option !== "local");
+      if (option === "local" || !(await adapter.trashSystem(n(path)))) await adapter.trashLocal(n(path));
+    },
     async mkdir(dir) {
       const d = n(dir);
       if (await adapter.exists(d)) return;

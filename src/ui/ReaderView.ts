@@ -586,7 +586,7 @@ ${dark ? `img { background-color: #fff !important; }` : ""}
 
 /** Open (or reuse) a reader for `bookId`, optionally at `target`. */
 /** Tabs showing `bookId`, the last used first. */
-function readerLeaves(plugin: CatenaPlugin, bookId: string): WorkspaceLeaf[] {
+export function readerLeaves(plugin: CatenaPlugin, bookId: string): WorkspaceLeaf[] {
   const { workspace } = plugin.app;
   const recent = workspace.getMostRecentLeaf();
   // activeTime is not in Obsidian's public types

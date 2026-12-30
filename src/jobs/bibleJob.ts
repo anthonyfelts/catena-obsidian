@@ -3,6 +3,7 @@ import type { Settings, VerseMap } from "../core/types";
 import { sha256Hex } from "../core/verify";
 import { BSB_EPUB, GREEK_FILES, RUNTIME_FILES, WHEELS, type Asset, type Downloads } from "./downloads";
 import type { ImportIO, ImportWriter } from "./importWriter";
+import type { PendingImport } from "./pending";
 import { Cancelled, throwIfCancelled, type Command, type RunImporter, type Runtime } from "./runner";
 
 export type BibleChoice =
@@ -11,18 +12,23 @@ export type BibleChoice =
   | { kind: "epub"; data: ArrayBuffer }
   /** Already in this vault. */
   | { kind: "imported"; id: string };
-export type BiblePlan = { bible: BibleChoice; greek: boolean };
-/** Saved while writing, so an interrupted import can be finished later. */
-export type PendingImport = { bible: string; greek: boolean };
+export type BiblePlan = {
+  bible: BibleChoice;
+  greek: boolean;
+  /** Only add it as another translation; study pages and Greek stay as they are. */
+  addOnly?: boolean;
+};
 
 export type Change = { from: string; to: string; pages: number; missing: string[] };
-export type Hooks = {
+export type JobHooks = {
   step(text: string, done: number, total: number): void;
-  /** Called before study pages that already exist are changed. False leaves the vault untouched. */
-  confirm(change: Change): Promise<boolean>;
   /** From here on the job can no longer be cancelled. */
   writing(): void;
   signal: AbortSignal;
+};
+export type Hooks = JobHooks & {
+  /** Called before study pages that already exist are changed. False leaves the vault untouched. */
+  confirm(change: Change): Promise<boolean>;
 };
 export type Outcome = {
   label: string;
@@ -73,7 +79,7 @@ async function listFiles(io: ImportIO, dir: string): Promise<string[]> {
 }
 
 /** Copies of the vault files the importer looks at. */
-async function stageVault(io: ImportIO, hooks: Hooks): Promise<Map<string, ArrayBuffer>> {
+async function stageVault(io: ImportIO, hooks: JobHooks): Promise<Map<string, ArrayBuffer>> {
   const paths = [
     ...(await listFiles(io, "_system/bibles")).filter((p) => p.endsWith(".json")),
     ...(await listFiles(io, "Bible")).filter((p) => p.endsWith(".md")),
@@ -90,7 +96,7 @@ async function stageVault(io: ImportIO, hooks: Hooks): Promise<Map<string, Array
   return out;
 }
 
-export async function getAssets(downloads: Downloads, assets: Asset[], hooks: Hooks): Promise<Map<string, ArrayBuffer>> {
+export async function getAssets(downloads: Downloads, assets: Asset[], hooks: JobHooks): Promise<Map<string, ArrayBuffer>> {
   const total = assets.reduce((n, a) => n + a.size, 0);
   const out = new Map<string, ArrayBuffer>();
   let done = 0;
@@ -101,6 +107,15 @@ export async function getAssets(downloads: Downloads, assets: Asset[], hooks: Ho
   }
   throwIfCancelled(hooks.signal);
   return out;
+}
+
+const runtimeOf = (got: Map<string, ArrayBuffer>): Runtime => ({
+  files: Object.fromEntries(RUNTIME_FILES.map((a) => [a.name, got.get(a.name)!])),
+  wheels: WHEELS.map((a) => got.get(a.name)!),
+});
+
+export async function getRuntime(downloads: Downloads, hooks: JobHooks): Promise<Runtime> {
+  return runtimeOf(await getAssets(downloads, [...RUNTIME_FILES, ...WHEELS], hooks));
 }
 
 /** The plan's Bible as an id already in this vault, when it is one. */
@@ -118,23 +133,20 @@ async function inVault(io: ImportIO, bible: BibleChoice, staged: Map<string, Arr
 export async function runBibleJob(deps: Deps, plan: BiblePlan, hooks: Hooks): Promise<Outcome> {
   const { io, writer, downloads, run } = deps;
   const files = await stageVault(io, hooks);
-  const greek = plan.greek || files.has(`vault/${GREEK_MANIFEST}`); // follows the default Bible's verse numbers
+  const greek = !plan.addOnly && (plan.greek || files.has(`vault/${GREEK_MANIFEST}`)); // follows the default Bible's verse numbers
   const id = await inVault(io, plan.bible, files);
   const got = await getAssets(downloads, neededAssets(id ? "imported" : plan.bible.kind, greek), hooks);
-  const runtime: Runtime = {
-    files: Object.fromEntries(RUNTIME_FILES.map((a) => [a.name, got.get(a.name)!])),
-    wheels: WHEELS.map((a) => got.get(a.name)!),
-  };
+  const runtime = runtimeOf(got);
 
   const commands: Command[] = [];
   if (id) {
     const copy = `_system/epubs/${id}.epub`;
     files.set(`vault/${copy}`, await io.readBinary(copy));
-    commands.push({ argv: ["set-default", id] });
+    commands.push({ argv: plan.addOnly ? ["import-bible", `vault/${copy}`, "--profile", id] : ["set-default", id] });
   } else {
     const bsb = plan.bible.kind === "bsb";
     files.set("input/bible.epub", plan.bible.kind === "epub" ? plan.bible.data.slice(0) : got.get(BSB_EPUB.name)!);
-    commands.push({ argv: ["import-bible", "input/bible.epub", "--profile", bsb ? "bsb" : "auto", "--default", "--allow-skipped", "--no-original"] });
+    commands.push({ argv: ["import-bible", "input/bible.epub", "--profile", bsb ? "bsb" : "auto", ...(plan.addOnly ? [] : ["--default", "--allow-skipped"]), "--no-original"] });
   }
   if (greek) {
     for (const a of GREEK_FILES) files.set(`input/${a.name}`, got.get(a.name)!);
@@ -153,7 +165,8 @@ export async function runBibleJob(deps: Deps, plan: BiblePlan, hooks: Hooks): Pr
   if (!result.ok) throw new Error(result.error ?? "the importer failed");
 
   const settings = json<Settings>(written.get(SETTINGS)) ?? before;
-  const to = settings?.default_translation;
+  const added = [...written.keys()].map((p) => /^_system\/bibles\/([^/]+)\/profile\.json$/.exec(p)?.[1]).find(Boolean);
+  const to = plan.addOnly ? id ?? added : settings?.default_translation;
   if (!settings || !to) throw new Error("the importer did not set a default Bible");
   const label = settings.translations[to] ?? to;
   await writer.check(written, result.deleted);
@@ -168,7 +181,7 @@ export async function runBibleJob(deps: Deps, plan: BiblePlan, hooks: Hooks): Pr
   throwIfCancelled(hooks.signal);
 
   hooks.writing();
-  await deps.savePending({ bible: to, greek });
+  await deps.savePending(plan.addOnly ? { translation: to } : { bible: to, greek });
   const w = await writer.write(written, result.deleted, label, (d, t) => hooks.step("Writing to the vault", d, t));
   await deps.savePending(null);
 
@@ -182,7 +195,9 @@ export async function runBibleJob(deps: Deps, plan: BiblePlan, hooks: Hooks): Pr
 }
 
 /** The plan that finishes an interrupted import, or null when its EPUB never reached the vault. */
-export async function resumePlan(io: ImportIO, p: PendingImport): Promise<BiblePlan | null> {
-  if (await io.exists(`_system/epubs/${p.bible}.epub`)) return { bible: { kind: "imported", id: p.bible }, greek: p.greek };
-  return p.bible === "bsb" ? { bible: { kind: "bsb" }, greek: p.greek } : null;
+export async function resumePlan(io: ImportIO, p: Exclude<PendingImport, { book: string }>): Promise<BiblePlan | null> {
+  const id = "bible" in p ? p.bible : p.translation;
+  const rest = "bible" in p ? { greek: p.greek } : { greek: false, addOnly: true };
+  if (await io.exists(`_system/epubs/${id}.epub`)) return { bible: { kind: "imported", id }, ...rest };
+  return id === "bsb" ? { bible: { kind: "bsb" }, ...rest } : null;
 }

@@ -98,15 +98,26 @@ function readOne(data: Uint8Array, name: string): Uint8Array {
 
 const toU8 = (b: ArrayBuffer | Uint8Array) => (b instanceof Uint8Array ? b : new Uint8Array(b));
 
-/** Spine hrefs (zip entry names) of an EPUB, like Python `Epub.spine`. Only container and OPF are inflated. */
-export function spineHrefs(epubBytes: ArrayBuffer | Uint8Array): string[] {
-  const data = toU8(epubBytes);
+function readOpf(data: Uint8Array): { opf: Document; opfDir: string } {
   const container = parseXml(readOne(data, "META-INF/container.xml"), "container.xml");
   const rootfile = container.getElementsByTagNameNS(CONTAINER_NS, "rootfile")[0];
   const opfPath = rootfile?.getAttribute("full-path");
   if (!opfPath) throw new Error("EPUB: container.xml has no rootfile");
-  const opfDir = dirnamePosix(opfPath);
-  const opf = parseXml(readOne(data, opfPath), opfPath);
+  return { opf: parseXml(readOne(data, opfPath), opfPath), opfDir: dirnamePosix(opfPath) };
+}
+
+const DC_NS = "http://purl.org/dc/elements/1.1/";
+
+/** Title and first author as the EPUB states them ("" when absent). */
+export function epubMeta(epubBytes: ArrayBuffer | Uint8Array): { title: string; creator: string } {
+  const { opf } = readOpf(toU8(epubBytes));
+  const text = (tag: string) => (opf.getElementsByTagNameNS(DC_NS, tag)[0]?.textContent ?? "").replace(/\s+/g, " ").trim();
+  return { title: text("title"), creator: text("creator") };
+}
+
+/** Spine hrefs (zip entry names) of an EPUB, like Python `Epub.spine`. Only container and OPF are inflated. */
+export function spineHrefs(epubBytes: ArrayBuffer | Uint8Array): string[] {
+  const { opf, opfDir } = readOpf(toU8(epubBytes));
   const manifest = new Map<string, Element>();
   for (const item of childrenOf(opf, OPF_NS, "manifest", "item")) manifest.set(item.getAttribute("id") ?? "", item);
   const out: string[] = [];

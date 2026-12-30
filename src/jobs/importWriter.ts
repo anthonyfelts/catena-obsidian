@@ -6,13 +6,16 @@ import { extractRegion, REGION_END, REGION_START, sha256Hex } from "../core/veri
 export interface ImportIO extends VaultIO {
   /** Create a binary file; fails if it exists. */
   createBinary(path: string, data: ArrayBuffer): Promise<void>;
+  /** Move a file or folder to the system or vault trash; never deletes permanently. */
+  trashPath(path: string): Promise<void>;
 }
 
 const EPUB = /^_system\/epubs\/[^/]+\.epub$/;
 const SETTINGS = "_system/settings.json";
-const MANIFEST = /^_system\/(bibles|greek)\/[^/]+\/manifest\.json$/;
-const DATA = /^_system\/(bibles\/[^/]+\/[^/]+|greek\/tagnt\/(chapters\/[^/]+|lemmas)\/[^/]+)\.json$/;
-const PAGE = /^Bible\/[^/]+\/[^/]+ \d+\.md$/;
+const MANIFEST = /^_system\/(bibles|books|greek)\/[^/]+\/manifest\.json$/;
+// not overrides.json: that holds the user's own corrections
+const DATA = /^_system\/(bibles\/[^/]+\/[^/]+|books\/[^/]+\/(refs|cites|sections|profile)|greek\/tagnt\/(chapters\/[^/]+|lemmas)\/[^/]+)\.json$/;
+const PAGE = /^(Bible\/[^/]+\/[^/]+ \d+|Books\/[^/]+)\.md$/;
 const DELETABLE = /^_system\/greek\/tagnt\/(chapters\/[^/]+|lemmas)\/[^/]+\.json$/;
 const PARALLEL = 16;
 
@@ -42,15 +45,16 @@ function setTextLabel(head: string, label: string): string {
   return fm.slice(0, at) + label + fm.slice(at + m[2].length) + head.slice(end);
 }
 
-/** The user's page `current` with only its generated text (and `text:` label) taken from `imported`.
+/** The user's page `current` with only its generated text (and `text:` label, unless null) taken from `imported`.
  * Null when `current` has no intact pair of markers: such a page is left alone. */
-export function mergePage(current: string, imported: string, label: string): string | null {
+export function mergePage(current: string, imported: string, label: string | null): string | null {
   const region = extractRegion(imported);
   if (region === null) throw new Error("the imported page has no generated text");
   if (extractRegion(current) === null) return null;
   const start = current.indexOf(REGION_START) + REGION_START.length;
   const lf = region.replace(/\r\n/g, "\n");
-  return setTextLabel(current.slice(0, start), label)
+  const head = current.slice(0, start);
+  return (label === null ? head : setTextLabel(head, label))
     + (current.includes("\r\n") ? lf.replace(/\n/g, "\r\n") : lf)
     + current.slice(current.indexOf(REGION_END));
 }
@@ -73,12 +77,12 @@ export class ImportWriter {
     for (const [p, data] of files) {
       if (rank(p) !== 0 || !(await this.io.exists(p))) continue;
       if ((await sha256Hex(await this.io.readBinary(p))) !== (await sha256Hex(data))) {
-        throw new Error("This vault already has a different file for the same Bible. The vault's own copy is never replaced.");
+        throw new Error("This vault already has a different file under the same name. The vault's own copy is never replaced.");
       }
     }
   }
 
-  async write(files: Map<string, Uint8Array>, deleted: string[], label: string,
+  async write(files: Map<string, Uint8Array>, deleted: string[], label: string | null,
               onProgress: (done: number, total: number) => void = () => {}): Promise<WriteOutcome> {
     await this.check(files, deleted);
     const out: WriteOutcome = { created: 0, updated: 0, skipped: [] };
@@ -107,7 +111,7 @@ export class ImportWriter {
     await this.io.rename(tmp, path);
   }
 
-  private async writePage(path: string, text: string, label: string, out: WriteOutcome): Promise<void> {
+  private async writePage(path: string, text: string, label: string | null, out: WriteOutcome): Promise<void> {
     if (!(await this.io.exists(path))) {
       try {
         await this.io.write(path, text);

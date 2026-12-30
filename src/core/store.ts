@@ -130,6 +130,8 @@ export class Store {
         const path = `Books/${name}`;
         const fm = parseFrontmatter(await this.io.read(path));
         if (fm.type !== "book" || !fm.book_id) continue;
+        // a note kept when its book was removed is not a book
+        if (!(await this.io.exists(`_system/books/${fm.book_id}`))) continue;
         out.push({
           bookId: fm.book_id,
           title: fm.title ?? name.replace(/\.md$/, ""),

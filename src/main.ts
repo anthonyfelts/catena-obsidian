@@ -6,6 +6,7 @@ import { obsidianIO } from "./obsidianIO";
 import { parseDeepLink } from "./core/deeplink";
 import { openReader, ReaderView, VIEW_TYPE_READER } from "./ui/ReaderView";
 import { openGoToVerse, verseMenuActions } from "./ui/bibleNav";
+import type { BookInfo } from "./core/types";
 import { kindleIdOf, type Highlight } from "./core/highlight";
 import { HighlightIndex } from "./core/highlightIndex";
 import { registerStudyPage } from "./ui/studyPage";
@@ -18,7 +19,9 @@ import { revealWordPanel, WordPanel, VIEW_TYPE_WORD_PANEL } from "./ui/WordPanel
 import { revealVersePanel, studyCursorExtension, VersePanel, VIEW_TYPE_VERSE_PANEL } from "./ui/VersePanel";
 import { OpenBookModal, OrphanedHighlightsModal, openInsertVerse } from "./ui/modals";
 import { offerSetup, openSetup } from "./ui/SetupModal";
-import type { BiblePlan, PendingImport } from "./jobs/bibleJob";
+import type { BiblePlan } from "./jobs/bibleJob";
+import { parsePending, type PendingImport } from "./jobs/pending";
+import { openAddBook, openEditBook, openRemove } from "./ui/BookModals";
 import type { ImportIO } from "./jobs/importWriter";
 import type { FingerprintCache } from "./core/koreader";
 import { importKoreader } from "./ui/koreaderImport";
@@ -156,6 +159,16 @@ export default class CatenaPlugin extends Plugin {
     });
 
     this.addCommand({
+      id: "add-book",
+      name: "Add a book",
+      checkCallback: (checking) => {
+        if (!Platform.isDesktopApp) return false;
+        if (!checking) openAddBook(this);
+        return true;
+      },
+    });
+
+    this.addCommand({
       id: "verify",
       name: "Verify sources",
       callback: () => void runVerify(this).catch((e) => {
@@ -252,6 +265,28 @@ export default class CatenaPlugin extends Plugin {
     openSetup(this, plan, onDone);
   }
 
+  addBook(onDone?: () => void): void {
+    openAddBook(this, onDone);
+  }
+
+  editBook(book: BookInfo, onDone?: () => void): void {
+    openEditBook(this, book, onDone);
+  }
+
+  removeBook(book: BookInfo, onDone?: () => void): void {
+    openRemove(this, book, onDone);
+  }
+
+  /** After books or Bibles were added, changed or removed: everything open shows it at once. */
+  booksChanged(): void {
+    this.store.invalidate();
+    this.versePanel?.reload();
+    this.refreshLiveRows();
+    for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
+      if (leaf.view instanceof MarkdownView && leaf.view.getMode() === "preview") leaf.view.previewMode.rerender(true);
+    }
+  }
+
   /** Re-evaluates the Live Preview rows in every open note (after the setting changes). */
   refreshLiveRows(): void {
     for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
@@ -273,7 +308,7 @@ export default class CatenaPlugin extends Plugin {
     const data = ((await this.loadData()) ?? {}) as PluginData;
     const { positions, kindleFingerprints, basesCreated, dismissedKindle, pendingImport, ...settings } = data;
     this.basesCreated = basesCreated === true;
-    this.pendingImport = typeof pendingImport?.bible === "string" ? { bible: pendingImport.bible, greek: pendingImport.greek === true } : null;
+    this.pendingImport = parsePending(pendingImport);
     this.positions = positions && typeof positions === "object" ? { ...positions } : {};
     this.kindleFingerprints = kindleFingerprints && typeof kindleFingerprints === "object" ? { ...kindleFingerprints } : {};
     this.dismissedKindle = new Set(Array.isArray(dismissedKindle) ? dismissedKindle : []);
