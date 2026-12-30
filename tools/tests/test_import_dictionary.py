@@ -128,6 +128,7 @@ def test_cli_missing_versemap(tmp_path, capsys):
 
 
 @pytest.mark.library
+@pytest.mark.skipif(not PDF.is_file(), reason="library absent")
 def test_real_abd_smoke():
     from catena_tools.dictionary_index import parse_index
     from catena_tools.dictionary_split import split_articles

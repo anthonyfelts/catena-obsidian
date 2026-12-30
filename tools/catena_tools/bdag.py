@@ -4,7 +4,6 @@ from __future__ import annotations
 import re
 import shutil
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
 from html import escape, unescape
 from pathlib import Path
 
@@ -12,7 +11,7 @@ import lxml.html
 
 from .epub import file_sha256
 from .greek import bare, normalize, shard
-from .manifest import relative_path, write_json_atomic
+from .manifest import import_stamp, relative_path, write_json_atomic
 
 _SPAN = {"c71": "catena-bdag-hw", "c72": "catena-bdag-pp", "c73": "catena-bdag-sense",
          "c27": "catena-bdag-greek"}
@@ -175,6 +174,6 @@ def import_lexicon(vault: Path, project_root: Path, source: Path) -> LexReport:
     write_json_atomic(base / "manifest.json", {
         "sources": [{"path": relative_path(source, project_root), "sha256": file_sha256(source)}],
         "entries": len(entries),
-        "imported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        **import_stamp(),
     })
     return LexReport(len(entries), matched, total, unmatched, skipped)

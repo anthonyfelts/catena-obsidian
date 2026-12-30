@@ -7,6 +7,8 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import __version__
+
 
 def write_json_atomic(path: Path, data) -> None:
     path = Path(path)
@@ -51,11 +53,16 @@ def original(vault: Path, project_root: Path, epub_path: Path, copy_rel: str, ma
     return {"source": relative_path(epub_path, project_root), "source_sha256": sha256}
 
 
+def import_stamp() -> dict:
+    """When and by which version something was imported, so a later version can tell what to import again."""
+    return {"imported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "importer": __version__}
+
+
 def build_manifest(*, origin: dict, copy: str, copy_sha256: str,
                    content_fingerprint: str, regions: dict[str, str] | None = None) -> dict:
     m = {**origin, "copy": copy,
          "copy_sha256": copy_sha256, "content_fingerprint": content_fingerprint,
-         "imported_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+         **import_stamp()}
     if regions is not None:
         m["regions"] = regions
     return m

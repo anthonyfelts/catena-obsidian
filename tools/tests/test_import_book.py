@@ -217,7 +217,7 @@ def test_reimport_idempotent_and_source_untouched(tmp_path):
     assert file_sha256(epub) == before
     m = _sys(vault, "manifest.json")
     assert set(m) == {"source", "source_sha256", "copy", "copy_sha256", "content_fingerprint",
-                      "imported_at"}
+                      "imported_at", "importer"}
     assert m["source"] == "library/commentaries/revelation/book.epub"
     assert m["copy"] == f"_system/epubs/{BOOK_ID}.epub"
     assert m["source_sha256"] == m["copy_sha256"] == before

@@ -109,3 +109,12 @@ def test_another_edition_is_refused(pid, book, ch, v, right, wrong):
     check_edition([_C(book, ch, [_V(v, right)])], BIBLE_PROFILES[pid])
     with pytest.raises(ValueError, match="different edition"):
         check_edition([_C(book, ch, [_V(v, wrong)])], BIBLE_PROFILES[pid])
+
+
+def test_records_the_importer_version(root):
+    from catena_tools import __version__
+    make_epub(root / "b", [("c1.xhtml", "<p>See John 3:16.</p>")]).rename(root / "input/b.epub")
+    assert job.run(root, [IMPORT, {"argv": ["import-book", "input/b.epub", "--id", "b", "--title", "B", "--no-original"]}])["ok"]
+    for p in ("bibles/nasb2020", "books/b"):
+        m = read_json(root / "vault/_system" / p / "manifest.json", {})
+        assert m["importer"] == __version__ and m["imported_at"]

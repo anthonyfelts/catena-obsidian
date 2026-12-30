@@ -44,7 +44,7 @@ def test_first_import(tmp_path):
     assert (d / "versemap.json").exists() and (d / "profile.json").exists()
     m = json.loads((d / "manifest.json").read_text())
     assert set(m) == {"source", "source_sha256", "copy", "copy_sha256", "content_fingerprint",
-                      "imported_at", "regions"}
+                      "imported_at", "importer", "regions"}
     assert m["source"] == "library/bibles/book.epub"
     assert m["copy"] == "_system/epubs/nasb2020.epub"
     assert m["source_sha256"] == m["copy_sha256"] == before

@@ -3,12 +3,11 @@ from __future__ import annotations
 
 import shutil
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
 from pathlib import Path
 
 from .epub import file_sha256
 from .greek import normalize, shard
-from .manifest import read_json, relative_path, write_json_atomic
+from .manifest import import_stamp, read_json, relative_path, write_json_atomic
 from .tagnt import BOOKS, assign_verses, in_na28, parse_rows
 
 ATTRIBUTION = "Greek data: STEP Bible (stepbible.org), CC BY 4.0"
@@ -102,6 +101,6 @@ def import_greek_nt(vault: Path, project_root: Path, files: list[Path],
         "edition": "NA28", "attribution": ATTRIBUTION,
         "words": n_words, "verses": n_verses, "lemmas": len(lemmas),
         "kjv_chapters": kjv, "empty": empty,
-        "imported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        **import_stamp(),
     })
     return GreekReport(n_words, n_verses, len(lemmas), kjv, empty, [])

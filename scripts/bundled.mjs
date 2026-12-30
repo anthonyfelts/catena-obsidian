@@ -12,7 +12,7 @@ const importerDir = path.join(repo, "tools", "catena_tools");
 function importer() {
   const files = {};
   for (const n of fs.readdirSync(importerDir).sort()) if (n.endsWith(".py")) files[n] = fs.readFileSync(path.join(importerDir, n), "utf8");
-  const release = /^version\s*=\s*"([^"]+)"/m.exec(fs.readFileSync(path.join(repo, "tools", "pyproject.toml"), "utf8"))[1];
+  const release = /^__version__ = "([^"]+)"/m.exec(files["__init__.py"])[1];
   const hash = createHash("sha256").update(JSON.stringify(files)).digest("hex").slice(0, 12);
   const requirements = fs.readFileSync(path.join(repo, "tools", "requirements.txt"), "utf8");
   return { version: `${release}+${hash}`, files, requirements };

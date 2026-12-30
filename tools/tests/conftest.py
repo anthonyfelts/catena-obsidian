@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 # Tests marked `library` use the developer's own books and vault, and are skipped without them.
 _saved = Path(__file__).resolve().parent.parent.parent / ".catena-vault"
 REAL_VAULT = Path(os.environ.get("CATENA_VAULT")
-                  or (_saved.read_text(encoding="utf-8").strip() if _saved.is_file() else "/nonexistent"))
+                  or (_saved.read_text(encoding="utf-8").strip() if _saved.is_file() else "/nonexistent/vault"))
 LIB = Path(os.environ.get("CATENA_LIBRARY") or REAL_VAULT.parent / "library")
 
 

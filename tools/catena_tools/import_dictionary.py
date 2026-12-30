@@ -4,14 +4,13 @@ from __future__ import annotations
 import re
 import shutil
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timezone
 from pathlib import Path
 
 from .dictionary_index import IndexEntry, lookup_key, lookup_keys, parse_index
 from .dictionary_split import Article, split_articles
 from .epub import file_sha256
 from .import_book import _load_versemap, _verses
-from .manifest import relative_path, write_json_atomic
+from .manifest import import_stamp, relative_path, write_json_atomic
 from .refs import RefContext, detect
 
 _SNIPPET = 80
@@ -285,7 +284,7 @@ def import_dictionary(vault: Path, project_root: Path, pdf: Path, dict_id: str, 
         "title": title,
         "sources": [{"path": relative_path(pdf, project_root), "sha256": file_sha256(pdf)}],
         "articles": len(res.articles),
-        "imported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        **import_stamp(),
     })
     indexed = sum(1 for e in index if not e.redirect and not e.parent)
     stubs = [e.title for e in res.unmatched]
