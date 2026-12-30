@@ -186,6 +186,8 @@ export async function runBibleJob(deps: Deps, plan: BiblePlan, hooks: Hooks): Pr
   hooks.writing();
   await deps.savePending(plan.addOnly ? { translation: to } : { bible: to, greek });
   const w = await writer.write(written, result.deleted, label, (d, t) => hooks.step("Writing to the vault", d, t));
+  // a nicety: the import is complete without it
+  if (!plan.addOnly) await writer.welcome().catch((e) => console.error("Catena: welcome note", e));
   await deps.savePending(null);
 
   const manifest = json<{ skipped?: string[] }>(written.get(`_system/bibles/${to}/manifest.json`));

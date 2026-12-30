@@ -3,6 +3,7 @@ import { missingVerses, resumePlan, runBibleJob, type BiblePlan, type Hooks } fr
 import { Downloads } from "../src/jobs/downloads";
 import { ImportWriter } from "../src/jobs/importWriter";
 import { workerRunner, type FromWorker, type JobInput, type RunImporter } from "../src/jobs/runner";
+import { STOCK_WELCOME, WELCOME } from "../src/jobs/welcome";
 import { REGION_END, REGION_START } from "../src/core/verify";
 import { bytes, memImportIO } from "./stubs/memImportIO";
 
@@ -54,6 +55,30 @@ describe("runBibleJob", () => {
     expect(t.hooks.confirm).not.toHaveBeenCalled();
     expect(t.inputs[0].commands.map((c) => c.argv[0])).toEqual(["import-bible", "import-greek-nt"]);
     expect(t.savePending.mock.calls).toEqual([[{ bible: "bsb", greek: true }], [null]]);
+  });
+
+  it("replaces Obsidian's own welcome note, and no other", async () => {
+    const after = async (note: string | null, plan: Partial<BiblePlan> = {}) => {
+      const t = setup(note === null ? {} : { "Welcome.md": note });
+      await t.go({ bible: { kind: "bsb" }, greek: false, ...plan });
+      return t.io.files.has("Welcome.md") ? t.io.text("Welcome.md") : null;
+    };
+    expect(await after(STOCK_WELCOME)).toBe(WELCOME);
+    expect(await after(`${STOCK_WELCOME.replace(/\n/g, "\r\n")}\r\n`)).toBe(WELCOME);
+    expect(await after(STOCK_WELCOME.replace("you're", "you are"))).toBe(WELCOME);
+    expect(await after(`${STOCK_WELCOME}\n\nMy first note`)).toBe(`${STOCK_WELCOME}\n\nMy first note`);
+    expect(await after("")).toBe("");
+    expect(await after(null)).toBeNull();
+  });
+
+  it("finishes the import when the welcome note can't be written", async () => {
+    const t = setup({ "Welcome.md": STOCK_WELCOME });
+    t.io.failOn = "Welcome.md";
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await t.go({ bible: { kind: "bsb" }, greek: false })).toMatchObject({ created: 1 });
+    expect(t.savePending).toHaveBeenLastCalledWith(null);
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
   });
 
   it("asks before changing pages, naming the verses the new Bible lacks", async () => {

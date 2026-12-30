@@ -1,6 +1,7 @@
 /** Writes the importer's output to the vault. The only module that may write study pages, EPUB copies
  * and imported data; it never changes anything the user wrote. */
 import { ForbiddenWrite, normalizeVaultPath, type VaultIO } from "../core/store";
+import { isStockWelcome, WELCOME, WELCOME_PATH } from "./welcome";
 import { extractRegion, REGION_END, REGION_START, sha256Hex } from "../core/verify";
 
 export interface ImportIO extends VaultIO {
@@ -100,6 +101,14 @@ export class ImportWriter {
       }
     }
     return out;
+  }
+
+  /** Puts Catena's welcome note in place of Obsidian's, only while that is still word for word as Obsidian made it. */
+  async welcome(): Promise<void> {
+    if (!(await this.io.exists(WELCOME_PATH))) return;
+    await this.hooks.flush?.(WELCOME_PATH);
+    if (!isStockWelcome(await this.io.read(WELCOME_PATH))) return;
+    await this.io.process(WELCOME_PATH, (now) => (isStockWelcome(now) ? WELCOME : now));
   }
 
   /** Under a temporary name first, so an interrupted write never leaves half an EPUB. */

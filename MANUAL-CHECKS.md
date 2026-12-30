@@ -131,6 +131,7 @@
 - Open a new, empty vault with the plugin → the setup screen opens by itself. *Set up* with the BSB and Greek → progress, then *Open John 1* opens the reader; *Verify sources* finds no problems.
 - Choose a commentary as *My own Bible EPUB* → "not a Bible layout Catena knows", and the vault stays empty. A supported Bible works.
 - *Cancel* while it runs → no files in the vault.
+- A vault made with *Create new vault* → after setup, `Welcome.md` is the guide to Catena. With one word of it changed before setup → it is left alone.
 - Settings → *Default Bible* → another Bible → the question names the number of pages and the missing verses; *Cancel* changes nothing.
 - Type in a study page's Notes while the default Bible changes → nothing typed is lost.
 - Force quit Obsidian during "Writing to the vault" → the next start offers *Finish now*, and *Verify sources* then finds no problems.

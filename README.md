@@ -22,7 +22,7 @@ Updating changes only the plugin. Your notes, highlights and imported books stay
 
 ## Set up Catena
 
-In a new vault, *Set up Catena* opens by itself (also a command, and in Settings; computers only). Choose the free Berean Standard Bible or your own EPUB (NASB 2020, ESV 2007 or NKJV Study Bible, without copy protection), and whether to add the Greek New Testament. It creates a study page for every chapter. No Python or terminal is needed: the importer runs inside Obsidian.
+In a new vault, *Set up Catena* opens by itself (also a command, and in Settings; computers only). Choose the free Berean Standard Bible or your own EPUB (NASB 2020, ESV 2007 or NKJV Study Bible, without copy protection), and whether to add the Greek New Testament. It creates a study page for every chapter, and replaces Obsidian's own `Welcome.md` with a short guide to Catena if you haven't changed it. No Python or terminal is needed: the importer runs inside Obsidian.
 
 *Default Bible* in Settings changes the text on the study pages and the Bible that opens for verse links. It first says how many pages will change and which verses the new Bible lacks. Everything outside the generated text, and every highlight, stays as it is. If Obsidian closes while pages are being written, the next start offers to finish.
 
