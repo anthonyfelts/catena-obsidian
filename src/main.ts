@@ -1,7 +1,7 @@
 import { MarkdownView, Notice, Platform, Plugin, TAbstractFile, TFile } from "obsidian";
 import type { EditorView } from "@codemirror/view";
 import { CatenaSettingTab, CatenaSettings, mergeSettings } from "./settings";
-import { SafeWriter, Store, storeWriteHook, type VaultIO } from "./core/store";
+import { SafeWriter, Store, storeWriteHook } from "./core/store";
 import { obsidianIO } from "./obsidianIO";
 import { parseDeepLink } from "./core/deeplink";
 import { openReader, ReaderView, VIEW_TYPE_READER } from "./ui/ReaderView";
@@ -17,11 +17,14 @@ import { addLookupItem, dictRefresher, hasDictionary, lookupCheckCallback } from
 import { revealWordPanel, WordPanel, VIEW_TYPE_WORD_PANEL } from "./ui/WordPanel";
 import { revealVersePanel, studyCursorExtension, VersePanel, VIEW_TYPE_VERSE_PANEL } from "./ui/VersePanel";
 import { OpenBookModal, OrphanedHighlightsModal, openInsertVerse } from "./ui/modals";
+import { offerSetup, openSetup } from "./ui/SetupModal";
+import type { BiblePlan, PendingImport } from "./jobs/bibleJob";
+import type { ImportIO } from "./jobs/importWriter";
 import type { FingerprintCache } from "./core/koreader";
 import { importKoreader } from "./ui/koreaderImport";
 import { ensureHighlightsBase, runVerify } from "./ui/verifyCommand";
 
-type PluginData = Partial<CatenaSettings> & { positions?: Record<string, string>; kindleFingerprints?: FingerprintCache; basesCreated?: boolean; dismissedKindle?: string[] };
+type PluginData = Partial<CatenaSettings> & { positions?: Record<string, string>; kindleFingerprints?: FingerprintCache; basesCreated?: boolean; dismissedKindle?: string[]; pendingImport?: PendingImport };
 
 export default class CatenaPlugin extends Plugin {
   settings!: CatenaSettings;
@@ -35,7 +38,11 @@ export default class CatenaPlugin extends Plugin {
   basesCreated = false;
   /** Whether a dictionary is imported; refreshed by hasDictionary (at load, on store changes, on panel open). */
   dictAvailable = false;
-  io!: VaultIO;
+  io!: ImportIO;
+  /** An import that was interrupted while writing to the vault. */
+  pendingImport: PendingImport | null = null;
+  /** One import runs at a time. */
+  importRunning = false;
   store!: Store;
   writer!: SafeWriter;
   /** Highlight notes by book and verse, from metadataCache frontmatter. */
@@ -139,6 +146,16 @@ export default class CatenaPlugin extends Plugin {
     });
 
     this.addCommand({
+      id: "setup",
+      name: "Set up Catena",
+      checkCallback: (checking) => {
+        if (!Platform.isDesktopApp) return false;
+        if (!checking) openSetup(this);
+        return true;
+      },
+    });
+
+    this.addCommand({
       id: "verify",
       name: "Verify sources",
       callback: () => void runVerify(this).catch((e) => {
@@ -169,6 +186,7 @@ export default class CatenaPlugin extends Plugin {
     });
 
     this.app.workspace.onLayoutReady(() => {
+      void offerSetup(this).catch(console.error);
       // "All highlights" Bases view: created (if absent) once a Highlights folder exists at start-up
       // or when the first highlight note is created; never in a vault without highlights.
       const baseOnce = () => void ensureHighlightsBase(this).catch(console.error);
@@ -229,6 +247,11 @@ export default class CatenaPlugin extends Plugin {
     });
   }
 
+  /** The Set up Catena screen; with a `plan` it starts at once. */
+  openSetup(plan?: BiblePlan, onDone?: () => void): void {
+    openSetup(this, plan, onDone);
+  }
+
   /** Re-evaluates the Live Preview rows in every open note (after the setting changes). */
   refreshLiveRows(): void {
     for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
@@ -248,8 +271,9 @@ export default class CatenaPlugin extends Plugin {
 
   async loadSettings(): Promise<void> {
     const data = ((await this.loadData()) ?? {}) as PluginData;
-    const { positions, kindleFingerprints, basesCreated, dismissedKindle, ...settings } = data;
+    const { positions, kindleFingerprints, basesCreated, dismissedKindle, pendingImport, ...settings } = data;
     this.basesCreated = basesCreated === true;
+    this.pendingImport = typeof pendingImport?.bible === "string" ? { bible: pendingImport.bible, greek: pendingImport.greek === true } : null;
     this.positions = positions && typeof positions === "object" ? { ...positions } : {};
     this.kindleFingerprints = kindleFingerprints && typeof kindleFingerprints === "object" ? { ...kindleFingerprints } : {};
     this.dismissedKindle = new Set(Array.isArray(dismissedKindle) ? dismissedKindle : []);
@@ -261,7 +285,7 @@ export default class CatenaPlugin extends Plugin {
   }
 
   async savePluginData(): Promise<void> {
-    const data: PluginData = { ...this.settings, positions: this.positions, kindleFingerprints: this.kindleFingerprints, basesCreated: this.basesCreated, dismissedKindle: [...this.dismissedKindle] };
+    const data: PluginData = { ...this.settings, positions: this.positions, kindleFingerprints: this.kindleFingerprints, basesCreated: this.basesCreated, dismissedKindle: [...this.dismissedKindle], ...(this.pendingImport ? { pendingImport: this.pendingImport } : {}) };
     await this.saveData(data);
   }
 }

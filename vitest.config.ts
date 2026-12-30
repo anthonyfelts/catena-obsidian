@@ -2,6 +2,12 @@ import { defineConfig } from "vitest/config";
 import { fileURLToPath } from "node:url";
 
 export default defineConfig({
-  resolve: { alias: { obsidian: fileURLToPath(new URL("./test/stubs/obsidian.ts", import.meta.url)) } },
+  resolve: {
+    alias: {
+      obsidian: fileURLToPath(new URL("./test/stubs/obsidian.ts", import.meta.url)),
+      "virtual:catena-worker": fileURLToPath(new URL("./test/stubs/bundled.ts", import.meta.url)),
+      "virtual:catena-importer": fileURLToPath(new URL("./test/stubs/bundled.ts", import.meta.url)),
+    },
+  },
   test: { include: ["test/**/*.test.ts"], environment: "node" },
 });

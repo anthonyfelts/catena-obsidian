@@ -228,6 +228,12 @@ describe("createBaseOnce", () => {
       { kind: "missing", path: "library/gone.epub", expected: sha, actual: null },
     ]);
   });
+  it("skips sources[] entries that have no original on record", async () => {
+    const e = await env();
+    e.vault["_system/greek/tagnt/manifest.json"] = JSON.stringify({ sources: [{ name: "TAGNT.txt", sha256: "x" }] });
+    const r = await verifyVault(e.io, opts(e));
+    expect(r.mismatches).toEqual([]);
+  });
   it("checks dictionaries manifest sources[]", async () => {
     const e = await env();
     const sha = await sha256Hex(epubBuf);

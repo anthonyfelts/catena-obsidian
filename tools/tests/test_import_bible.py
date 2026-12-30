@@ -119,7 +119,7 @@ def test_skipped_default_import_keeps_old_default(tmp_path):
     settings = json.loads((vault / "_system/settings.json").read_text())
     assert settings["default_translation"] == "nasb2020"
     m = json.loads((vault / "_system/bibles/alt2001/manifest.json").read_text())
-    assert m["skipped"] == [str(page)]
+    assert m["skipped"] == ["Bible/Genesis/Genesis 1.md"]
 
 
 def test_cli_copy_conflict_and_bad_settings(tmp_path, capsys):

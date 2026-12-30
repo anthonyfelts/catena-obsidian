@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 BOOKS: dict[str, str] = {
     "Mat": "Matthew", "Mrk": "Mark", "Luk": "Luke", "Jhn": "John", "Act": "Acts",
@@ -74,6 +74,7 @@ class Assignment:
     kjv_chapters: list[tuple[str, int]]
     empty: list[tuple[str, int, int]]
     orphans: list[tuple[str, int, int]]
+    omitted: list[tuple[str, int, int]] = field(default_factory=list)  # this Bible leaves them out
 
 
 def _primary(w: TagntWord) -> tuple[str, int, int]:
@@ -117,6 +118,11 @@ def assign_verses(words: list[TagntWord], nasb: dict[str, dict[str, dict]]) -> A
             if not known(key) and key not in orphans:
                 orphans.append(key)
 
+    # A gap between two verses the Bible has is a verse it omits (ESV: Matthew 12:47). Anything else
+    # means the numbering went wrong.
+    omitted = [(b, c, v) for b, c, v in orphans if known((b, c, v - 1)) and known((b, c, v + 1))]
+    orphans = [o for o in orphans if o not in omitted]
+
     nt = set(BOOKS.values())
     empty = [
         (book, int(c), int(v))
@@ -125,4 +131,4 @@ def assign_verses(words: list[TagntWord], nasb: dict[str, dict[str, dict]]) -> A
         for v in vs
         if (book, int(c), int(v)) not in verses
     ]
-    return Assignment(verses, kjv, empty, orphans)
+    return Assignment(verses, kjv, empty, orphans, omitted)

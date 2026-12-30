@@ -1,6 +1,7 @@
 import esbuild from "esbuild";
 import process from "node:process";
 import builtins from "builtin-modules";
+import { bundled } from "./scripts/bundled.mjs";
 
 const prod = process.argv[2] === "production";
 
@@ -19,7 +20,7 @@ const stubFoliatePdf = {
 };
 
 const ctx = await esbuild.context({
-  plugins: [stubFoliatePdf],
+  plugins: [stubFoliatePdf, bundled(prod)],
   entryPoints: ["src/main.ts"],
   bundle: true,
   external: [
@@ -44,7 +45,7 @@ const ctx = await esbuild.context({
   sourcemap: prod ? false : "inline",
   treeShaking: true,
   minify: prod,
-  outfile: "main.js",
+  outfile: process.env.CATENA_OUT || "main.js", // CATENA_OUT: build without touching the installed plugin
 });
 
 if (prod) {

@@ -108,3 +108,9 @@ def test_assign_reports_empty_and_orphans():
     a = assign_verses(ws, nasb)
     assert ("Jude", 1, 2) in a.empty and ("Jude", 1, 3) in a.empty
     assert a.orphans == [("Jude", 1, 9)]
+
+
+def test_a_verse_the_bible_omits_is_not_an_orphan():
+    nasb = {"Matthew": {"12": {"46": {}, "48": {}}}}
+    a = assign_verses([word("Matthew", 12, v) for v in (46, 47, 48)], nasb)
+    assert a.orphans == [] and a.omitted == [("Matthew", 12, 47)]

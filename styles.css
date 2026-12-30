@@ -237,3 +237,10 @@
 .catena-dict-bib div { margin: 3px 0; color: var(--text-muted); }
 mark.catena-dict-flash { animation: catena-dict-flash 2s ease-out forwards; }
 @keyframes catena-dict-flash { from { background: var(--text-highlight-bg); } to { background: transparent; } }
+
+/* Set up Catena */
+.catena-setup-option { display: flex; gap: 8px; align-items: baseline; margin: 8px 0; }
+.catena-setup-option button { margin-top: 6px; }
+.catena-setup-greek { margin-top: 18px; }
+.catena-setup-bar { width: 100%; }
+.catena-setup-step { font-variant-numeric: tabular-nums; }

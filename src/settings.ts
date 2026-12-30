@@ -1,4 +1,4 @@
-import { App, PluginSettingTab, Setting } from "obsidian";
+import { App, Platform, PluginSettingTab, Setting } from "obsidian";
 import type CatenaPlugin from "./main";
 import { parseFontSize } from "./core/fontSize";
 
@@ -59,10 +59,39 @@ export class CatenaSettingTab extends PluginSettingTab {
     super(app, plugin);
   }
 
+  /** Default Bible and setup. Filled in once the imported Bibles are known. */
+  private displayBible(el: HTMLElement): void {
+    void this.plugin.store.translations().catch(() => []).then((bibles) => {
+      if (bibles.length) {
+        new Setting(el)
+          .setName("Default Bible")
+          .setDesc("Its text is on your study pages, and it opens for verse links and Go to verse. Changing it keeps your notes and highlights.")
+          .addDropdown((d) => {
+            for (const b of bibles) d.addOption(b.id, b.label);
+            if (!bibles.some((b) => b.id === "bsb")) d.addOption("bsb", "Berean Standard Bible (free download)");
+            d.setValue(bibles[0].id).onChange((id) => {
+              if (id === bibles[0].id) return;
+              const imported = bibles.some((b) => b.id === id);
+              this.plugin.openSetup({ bible: imported ? { kind: "imported", id } : { kind: "bsb" }, greek: false }, () => this.display());
+            });
+          });
+      }
+      new Setting(el)
+        .setName("Set up Catena")
+        .setDesc(bibles.length ? "Add your own Bible EPUB, or the Greek New Testament." : "Choose a Bible to start with.")
+        .addButton((b) => {
+          b.setButtonText(bibles.length ? "Open" : "Set up").onClick(() => this.plugin.openSetup(undefined, () => this.display()));
+          if (!bibles.length) b.setCta();
+        });
+    });
+  }
+
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
     const s = this.plugin.settings;
+
+    if (Platform.isDesktopApp) this.displayBible(containerEl.createDiv());
 
     new Setting(containerEl)
       .setName("Verse links open")

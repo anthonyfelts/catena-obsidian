@@ -70,6 +70,8 @@ def verify(vault: Path, project_root: Path, counts: Counts | None = None) -> lis
             _check_file(project_root / m["source"], m["source"], m["source_sha256"], "source", out,
                         m.get("content_fingerprint"))
         for src in m.get("sources") or []:
+            if "path" not in src:
+                continue  # no original was kept
             counts.sources += 1
             _check_file(project_root / src["path"], src["path"], src["sha256"], "source", out)
         if "copy" in m:

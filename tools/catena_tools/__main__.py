@@ -31,7 +31,7 @@ def _import_bible(args) -> int:
         profile = (_detect_bible(Path(args.epub)) if args.profile == "auto"
                    else BIBLE_PROFILES[args.profile])
         rep = import_bible(vault, root, Path(args.epub), profile, args.default,
-                           no_original=args.no_original)
+                           no_original=args.no_original, allow_skipped=args.allow_skipped)
     except (CopyConflict, ValueError) as e:  # ValueError covers corrupt JSON
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -47,14 +47,16 @@ def _import_bible(args) -> int:
 def _detect_bible(path: Path):
     from .bible import parse_bible
     from .epub import Epub
-    from .import_bible import check_complete
+    from .import_bible import check_complete, check_edition
     from .profile import detect_bible_profile
 
     with Epub(path) as epub:
         profile = detect_bible_profile(epub)
         if profile is None:
             raise ValueError("this is not a Bible layout Catena knows")
-        check_complete(parse_bible(epub, profile), profile.label)
+        chapters = parse_bible(epub, profile)
+        check_complete(chapters, profile.label)
+        check_edition(chapters, profile)
     print(f"layout: {profile.label}")
     return profile
 
@@ -117,7 +119,8 @@ def _import_greek_nt(args) -> int:
     vault, root = _roots(args)
     try:
         rep = import_greek_nt(vault, root, [Path(f) for f in args.files],
-                              args.translation or _default_bible(vault))
+                              args.translation or _default_bible(vault),
+                              no_original=args.no_original)
     except (OSError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -257,6 +260,8 @@ def main(argv=None) -> int:
     ib.add_argument("epub")
     ib.add_argument("--profile", required=True, choices=["auto", *sorted(BIBLE_PROFILES)])
     ib.add_argument("--default", action="store_true")
+    ib.add_argument("--allow-skipped", action="store_true",
+                    help="with --default: switch even if some study pages have to be left alone")
     ib.add_argument("--no-original", action="store_true",
                     help="the EPUB is temporary: keep no record of it, only of the vault's copy")
     ib.add_argument("--vault")
@@ -274,6 +279,8 @@ def main(argv=None) -> int:
     bk.add_argument("--vault")
     gk = sub.add_parser("import-greek-nt", help="import TAGNT files as NA28 chapter and lemma data")
     gk.add_argument("files", nargs="+")
+    gk.add_argument("--no-original", action="store_true",
+                    help="the files are temporary: record only their names and hashes")
     gk.add_argument("--translation", help="whose verse numbers to follow (default: the default Bible)")
     gk.add_argument("--vault")
     lx = sub.add_parser("import-lexicon", help="import the BDAG lexicon HTML")

@@ -78,7 +78,7 @@ def import_bible(vault: Path, project_root: Path, epub_path: Path, profile: Bibl
         copy=copy_rel, copy_sha256=copied.copy_sha256, content_fingerprint=fingerprint,
         regions=regions)
     if report.skipped:
-        manifest["skipped"] = report.skipped
+        manifest["skipped"] = [relative_path(Path(p), vault) for p in report.skipped]
     write_json_atomic(out / "manifest.json", manifest)
 
     becomes_default = write_pages and (allow_skipped or not report.skipped)
@@ -119,3 +119,20 @@ def check_complete(chapters: list[Chapter], label: str) -> None:
     if len(books) != 66 or len({(c.book, c.chapter) for c in chapters}) != 1189 or verses < 31000:
         raise ValueError(f"this looks like {label}, but it doesn't read as a whole Bible "
                          f"({len(books)} books, {verses} verses)")
+
+
+# Editions that share a layout differ in wording: (book, chapter, verse, words only this edition has).
+_EDITION = {"nasb2020": ("Romans", 1, 13, "brothers and sisters"),
+            "esv2007": ("1 Corinthians", 7, 21, "you a slave")}
+
+
+def check_edition(chapters: list[Chapter], profile: BibleProfile) -> None:
+    """The same publisher's other editions must not be imported under this edition's name."""
+    if profile.id not in _EDITION:
+        return
+    book, chapter, verse, words = _EDITION[profile.id]
+    for c in chapters:
+        if (c.book, c.chapter) == (book, chapter):
+            if any(v.number == verse and words in v.text for v in c.verses):
+                return
+    raise ValueError(f"this looks like a different edition of {profile.label}, which Catena doesn't know yet")

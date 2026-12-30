@@ -1,0 +1,67 @@
+/** Wires the import jobs to Obsidian. */
+import { MarkdownView, normalizePath, Platform, requestUrl } from "obsidian";
+import workerCode from "virtual:catena-worker";
+import importer from "virtual:catena-importer";
+import type CatenaPlugin from "../main";
+import { Downloads, type DownloadFiles } from "./downloads";
+import { ImportWriter } from "./importWriter";
+import { workerRunner } from "./runner";
+import type { Deps } from "./bibleJob";
+
+export const IMPORTER_VERSION: string = importer.version;
+
+function makeWorker(): Worker {
+  const url = URL.createObjectURL(new Blob([workerCode], { type: "text/javascript" }));
+  const w = new Worker(url, { type: "module", name: "catena-importer" });
+  const terminate = w.terminate.bind(w);
+  w.terminate = () => {
+    terminate();
+    URL.revokeObjectURL(url);
+  };
+  return w;
+}
+
+export function downloadsOf(plugin: CatenaPlugin): Downloads {
+  const { adapter, configDir } = plugin.app.vault;
+  const files: DownloadFiles = {
+    exists: (p) => adapter.exists(p),
+    readBinary: (p) => adapter.readBinary(p),
+    writeBinary: (p, d) => adapter.writeBinary(p, d),
+    mkdir: (p) => adapter.mkdir(p),
+    remove: (p) => adapter.remove(p),
+    rename: (a, b) => adapter.rename(a, b),
+  };
+  const dir = normalizePath(`${plugin.manifest.dir ?? `${configDir}/plugins/${plugin.manifest.id}`}/downloads`);
+  return new Downloads(files, dir, async (url) => {
+    const r = await requestUrl({ url, throw: false });
+    return { status: r.status, body: r.arrayBuffer };
+  });
+}
+
+export function jobDeps(plugin: CatenaPlugin): Deps {
+  const flush = async (path: string) => {
+    for (const leaf of plugin.app.workspace.getLeavesOfType("markdown")) {
+      if (leaf.view instanceof MarkdownView && leaf.view.file?.path === path) await leaf.view.save();
+    }
+  };
+  return {
+    io: plugin.io,
+    writer: new ImportWriter(plugin.io, { flush }),
+    downloads: downloadsOf(plugin),
+    run: workerRunner(makeWorker, importer.files),
+    savePending: async (p) => {
+      plugin.pendingImport = p;
+      await plugin.savePluginData();
+    },
+  };
+}
+
+/** True when this vault has no default Bible yet. */
+export async function needsSetup(plugin: CatenaPlugin): Promise<boolean> {
+  if (!Platform.isDesktopApp) return false;
+  try {
+    return !(await plugin.store.settings()).default_translation;
+  } catch {
+    return !(await plugin.io.exists("_system/settings.json")); // unreadable is not the same as new
+  }
+}

@@ -1,8 +1,8 @@
 /** Production VaultIO on top of Obsidian's vault (indexed files) and adapter (everything else). */
 import { App, normalizePath, TFile } from "obsidian";
-import type { VaultIO } from "./core/store";
+import type { ImportIO } from "./jobs/importWriter";
 
-export function obsidianIO(app: App): VaultIO {
+export function obsidianIO(app: App): ImportIO {
   const { vault } = app;
   const { adapter } = vault;
   const n = (p: string) => normalizePath(p);
@@ -36,6 +36,9 @@ export function obsidianIO(app: App): VaultIO {
       if (f) await vault.modify(f, data);
       else if (n(path).startsWith("_system/") && (await adapter.exists(n(path)))) await adapter.write(n(path), data);
       else await vault.create(n(path), data);
+    },
+    async createBinary(path, data) {
+      await vault.createBinary(n(path), data);
     },
     async rename(a, b) {
       const f = vault.getAbstractFileByPath(n(a));

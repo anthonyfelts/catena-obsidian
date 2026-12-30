@@ -91,6 +91,7 @@ export async function verifyVault(io: VaultIO, opts: VerifyOptions = {}): Promis
 
     if (opts.readExternal) {
       for (const src of m.sources ?? []) {
+        if (src.path === undefined) continue; // no original was kept
         out.checked.sources++;
         let bytes: ArrayBuffer | null = null;
         try {
