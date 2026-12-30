@@ -212,8 +212,9 @@ export async function removeBook(plugin: CatenaPlugin, book: BookInfo, highlight
   }
 }
 
-function ready(plugin: CatenaPlugin): boolean {
-  if (!Platform.isDesktopApp) new Notice("Catena: books are added and removed on a computer.");
+/** Whether an import or removal may start; tells the user why not. */
+export function ready(plugin: CatenaPlugin): boolean {
+  if (!Platform.isDesktopApp) new Notice("Catena: this is done on a computer.");
   else if (plugin.importRunning) new Notice("Catena: another import is still running.");
   else if (plugin.pendingImport) plugin.openSetup(); // finish that one first
   else return true;

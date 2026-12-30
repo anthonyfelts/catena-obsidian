@@ -25,6 +25,8 @@ import type { LexiconId } from "./core/greek";
 import { openAddLexicon } from "./ui/LexiconModal";
 import type { DictionaryId } from "./core/dictionary";
 import { openAddDictionary } from "./ui/DictionaryModal";
+import type { Reference } from "./jobs/removeBook";
+import { openRemoveReference } from "./ui/RemoveReferenceModal";
 import { currentKind } from "./jobs/bookJob";
 import { parsePending, type PendingImport } from "./jobs/pending";
 import { openAddBook, openEditBook, openRemove } from "./ui/BookModals";
@@ -281,6 +283,11 @@ export default class CatenaPlugin extends Plugin {
     openAddLexicon(this, id, onDone);
   }
 
+  /** Remove a lexicon or dictionary. */
+  removeReference(ref: Reference, onDone?: () => void): void {
+    openRemoveReference(this, ref, onDone);
+  }
+
   addDictionary(id: DictionaryId, onDone?: () => void): void {
     openAddDictionary(this, id, onDone);
   }
@@ -303,8 +310,14 @@ export default class CatenaPlugin extends Plugin {
   /** After books or Bibles were added, changed or removed: everything open shows it at once. */
   booksChanged(): void {
     this.store.invalidate();
+    void hasDictionary(this).catch(console.error);
     this.versePanel?.reload();
     this.refreshLiveRows();
+    for (const type of [VIEW_TYPE_WORD_PANEL, VIEW_TYPE_DICTIONARY_PANEL]) {
+      for (const { view } of this.app.workspace.getLeavesOfType(type)) {
+        if (view instanceof WordPanel || view instanceof DictionaryPanel) void view.refresh().catch(console.error);
+      }
+    }
     for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
       if (leaf.view instanceof MarkdownView && leaf.view.getMode() === "preview") leaf.view.previewMode.rerender(true);
     }

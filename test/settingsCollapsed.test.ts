@@ -14,6 +14,10 @@ describe("collapsedSources setting", () => {
     expect(mergeSettings({ collapsedSources: "dictionary" as any }).collapsedSources).toEqual([]);
     expect(mergeSettings({ collapsedSources: ["book:a", 3, null] as any }).collapsedSources).toEqual(["book:a"]);
   });
+  it("keeps a saved order of lexicons and dictionaries, and drops anything malformed", () => {
+    expect(mergeSettings({ lexiconOrder: ["abbott-smith", 1] as any }).lexiconOrder).toEqual(["abbott-smith"]);
+    expect(mergeSettings({ dictionaryOrder: "tyndale" as any }).dictionaryOrder).toEqual([]);
+  });
   it("does not share the default array between merges", () => {
     const a = mergeSettings(null);
     a.collapsedSources.push("x");

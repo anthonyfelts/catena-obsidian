@@ -1,8 +1,10 @@
 import { App, Platform, PluginSettingTab, Setting } from "obsidian";
 import type CatenaPlugin from "./main";
 import type { BookInfo } from "./core/types";
-import { DICTIONARIES, DICTIONARY_NAMES } from "./core/dictionary";
-import { LEXICON_NAMES, LEXICONS } from "./core/greek";
+import { DICTIONARIES, DICTIONARY_NAMES, type DictionaryId } from "./core/dictionary";
+import { LEXICON_NAMES, LEXICONS, type LexiconId } from "./core/greek";
+import { ordered } from "./core/order";
+import type { Reference } from "./jobs/removeBook";
 import type { BookKind } from "./jobs/pending";
 import type { ImportMethod } from "./jobs/setup";
 import { parseFontSize } from "./core/fontSize";
@@ -27,6 +29,9 @@ export interface CatenaSettings {
   showGreekGloss: boolean;
   /** Cited in sources folded up everywhere: "book:<bookId>" or "dictionary". */
   collapsedSources: string[];
+  /** The order lexicons and dictionaries are shown in; empty: the usual one. */
+  lexiconOrder: string[];
+  dictionaryOrder: string[];
 }
 
 export const DEFAULT_SETTINGS: CatenaSettings = {
@@ -49,6 +54,8 @@ export const DEFAULT_SETTINGS: CatenaSettings = {
   showGreek: true,
   showGreekGloss: true,
   collapsedSources: [],
+  lexiconOrder: [],
+  dictionaryOrder: [],
 };
 
 export function mergeSettings(saved: Partial<CatenaSettings> | null | undefined): CatenaSettings {
@@ -58,7 +65,10 @@ export function mergeSettings(saved: Partial<CatenaSettings> | null | undefined)
     colors: { ...DEFAULT_SETTINGS.colors, ...(saved?.colors ?? {}) },
   };
   if (!Object.prototype.hasOwnProperty.call(DEFAULT_SETTINGS.colors, out.lastHighlightColor)) out.lastHighlightColor = "yellow";
-  out.collapsedSources = Array.isArray(saved?.collapsedSources) ? saved!.collapsedSources.filter((x): x is string => typeof x === "string") : [];
+  for (const k of ["collapsedSources", "lexiconOrder", "dictionaryOrder"] as const) {
+    const v: unknown = saved?.[k];
+    out[k] = Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  }
   return out;
 }
 
@@ -247,32 +257,56 @@ export class CatenaSettingTab extends PluginSettingTab {
   private async displayLexicons(el: HTMLElement): Promise<void> {
     const { store } = this.plugin;
     if (!(await store.lemmaShard("alpha"))) return; // no Greek text: nothing to look up
-    const has = await Promise.all(LEXICONS.map(async (id) => !!(await store.lexiconIndex(id))));
-    const added = LEXICONS.filter((_, i) => has[i]);
-    const row = new Setting(el)
-      .setName("Lexicons")
-      .setDesc(added.length ? `${added.map((id) => LEXICON_NAMES[id]).join(" and ")}. Click a Greek word to read its entry.` : "Click a Greek word to read its entry. Abbott-Smith is free; BDAG needs your own file.");
-    const again = () => this.display();
-    for (const id of [...LEXICONS].reverse()) {
-      if (!added.includes(id)) row.addButton((b) => b.setButtonText(`Add ${LEXICON_NAMES[id]}`).onClick(() => this.plugin.addLexicon(id, again)));
-    }
+    await this.referenceList(el, {
+      kind: "lexicons", all: LEXICONS, names: LEXICON_NAMES, order: "lexiconOrder", title: "Lexicons",
+      has: async (id) => !!(await store.lexiconIndex(id)),
+      some: "Click a Greek word to read its entry.",
+      none: "Click a Greek word to read its entry. Abbott-Smith is free; BDAG needs your own file.",
+      add: (id, again) => this.plugin.addLexicon(id, again), short: LEXICON_NAMES,
+    });
   }
 
   private async displayDictionaries(el: HTMLElement): Promise<void> {
     const { store } = this.plugin;
     if (!(await store.translations().catch(() => [])).length) return; // Catena isn't set up yet
-    const has = await Promise.all(DICTIONARIES.map(async (id) => !!(await store.dictIndex(id))));
-    const added = DICTIONARIES.filter((_, i) => has[i]);
     new Setting(el).setName("Bible dictionary").setHeading();
-    const row = new Setting(el)
-      .setName("Dictionaries")
-      .setDesc(added.length
-        ? `${added.map((id) => DICTIONARY_NAMES[id]).join(" and ")}. Select a word and right-click to look it up.`
-        : "Look up people, places and subjects. Tyndale's dictionary is free; Anchor needs your own PDF.");
+    await this.referenceList(el, {
+      kind: "dictionaries", all: DICTIONARIES, names: DICTIONARY_NAMES, order: "dictionaryOrder", title: "Dictionaries",
+      has: async (id) => !!(await store.dictIndex(id)),
+      some: "Select a word and right-click to look it up.",
+      none: "Look up people, places and subjects. Tyndale's dictionary is free; Anchor needs your own PDF.",
+      add: (id, again) => this.plugin.addDictionary(id, again), short: { abd: "Anchor", tyndale: "Tyndale" },
+    });
+  }
+
+  /** The lexicons or dictionaries in the vault, in the order they are shown, and buttons for those that aren't. */
+  private async referenceList<T extends LexiconId | DictionaryId>(el: HTMLElement, o: {
+    kind: Reference["kind"]; all: readonly T[]; names: Record<T, string>; short: Record<T, string>;
+    order: "lexiconOrder" | "dictionaryOrder"; title: string; some: string; none: string;
+    has(id: T): Promise<boolean>; add(id: T, again: () => void): void;
+  }): Promise<void> {
     const again = () => this.display();
-    for (const id of [...DICTIONARIES].reverse()) {
-      if (!added.includes(id)) row.addButton((b) => b.setButtonText(id === "abd" ? "Add Anchor" : "Add Tyndale").onClick(() => this.plugin.addDictionary(id, again)));
+    const has = new Set<T>();
+    for (const id of o.all) if (await o.has(id)) has.add(id);
+    const shown = ordered(o.all, this.plugin.settings[o.order]).filter((id) => has.has(id));
+    const row = new Setting(el).setName(o.title).setDesc(has.size ? o.some : o.none);
+    for (const id of [...o.all].reverse()) {
+      if (!has.has(id)) row.addButton((b) => b.setButtonText(`Add ${o.short[id]}`).onClick(() => o.add(id, again)));
     }
+    const list = el.createDiv({ cls: "catena-books" });
+    shown.forEach((id, i) => {
+      const item = new Setting(list).setName(o.names[id]);
+      if (shown.length > 1 && !i) item.setDesc("Shown first");
+      if (i) {
+        item.addButton((b) => b.setButtonText("Show first").onClick(async () => {
+          this.plugin.settings[o.order] = [id, ...ordered(o.all, this.plugin.settings[o.order]).filter((x) => x !== id)];
+          await this.save();
+          this.plugin.booksChanged();
+          again();
+        }));
+      }
+      item.addButton((b) => b.setButtonText("Remove").onClick(() => this.plugin.removeReference({ kind: o.kind, id } as Reference, again)));
+    });
   }
 
   private displayStudyPages(el: HTMLElement): void {

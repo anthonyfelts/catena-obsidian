@@ -1,3 +1,4 @@
+import { bdagRefs } from "../core/bdagRefs";
 import { parseVerseKey } from "../core/verses";
 
 /** Rebuild imported lexicon HTML as DOM, keeping only the importer's whitelist (never innerHTML). */
@@ -11,6 +12,44 @@ function allowedClass(tag: string, cls: string): boolean {
 
 type OnVerse = (key: string) => void;
 
+function verseLink(text: string, key: string, onVerse: OnVerse): HTMLElement {
+  const a = document.createElement("a");
+  a.className = "catena-lex-ref";
+  a.href = "#";
+  a.textContent = text;
+  a.onclick = (e) => { e.preventDefault(); onVerse(key); };
+  return a;
+}
+
+/** Turn the references in BDAG's text into links. One that crosses from bold to plain text becomes two links. */
+export function linkBdagRefs(root: HTMLElement, exists: (book: string, chapter: number, verse: number) => boolean, onVerse: OnVerse): void {
+  const nodes: Text[] = [];
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) nodes.push(walk.currentNode as Text);
+  const refs = bdagRefs(nodes.map((n) => n.data).join(""), exists);
+  let from = 0;
+  let next = 0; // refs are in order: skip those that ended before this node
+  for (const node of nodes) {
+    const { data } = node;
+    const to = from + data.length;
+    while (next < refs.length && refs[next].end <= from) next++;
+    const parts: Node[] = [];
+    let at = from;
+    for (let i = next; i < refs.length && refs[i].start < to; i++) {
+      const start = Math.max(refs[i].start, from);
+      const end = Math.min(refs[i].end, to);
+      if (start > at) parts.push(document.createTextNode(data.slice(at - from, start - from)));
+      parts.push(verseLink(data.slice(start - from, end - from), refs[i].key, onVerse));
+      at = end;
+    }
+    if (parts.length) {
+      if (at < to) parts.push(document.createTextNode(data.slice(at - from)));
+      node.replaceWith(...parts);
+    }
+    from = to;
+  }
+}
+
 function copy(node: Node, out: HTMLElement, onVerse?: OnVerse): void {
   for (const child of Array.from(node.childNodes)) {
     if (child.nodeType === Node.TEXT_NODE) {
@@ -21,12 +60,7 @@ function copy(node: Node, out: HTMLElement, onVerse?: OnVerse): void {
       if (DROP.has(tag)) continue;
       const key = tag === "a" && el.getAttribute("class") === "catena-lex-ref" ? el.getAttribute("data-key") : null;
       if (key && onVerse && parseVerseKey(key)) {
-        const a = document.createElement("a");
-        a.className = "catena-lex-ref";
-        a.href = "#";
-        a.textContent = el.textContent;
-        a.onclick = (e) => { e.preventDefault(); onVerse(key); };
-        out.appendChild(a);
+        out.appendChild(verseLink(el.textContent ?? "", key, onVerse));
         continue;
       }
       if (!TAGS.has(tag)) {

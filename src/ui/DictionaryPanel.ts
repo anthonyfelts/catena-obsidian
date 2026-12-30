@@ -1,6 +1,7 @@
 /** Right-sidebar Bible dictionary panel: articles, outline, clickable verse refs and See links, history. */
 import { ItemView, Platform, WorkspaceLeaf } from "obsidian";
 import type CatenaPlugin from "../main";
+import { ordered } from "../core/order";
 import { DICTIONARIES, DICTIONARY_NAMES, lookup, lookupKey, variants } from "../core/dictionary";
 import type { DictArticle, DictBlock, DictIndex, DictionaryId, LookupResult } from "../core/dictionary";
 
@@ -158,7 +159,7 @@ export class DictionaryPanel extends ItemView {
 
   /** The dictionaries in this vault. */
   private async indexes(): Promise<[DictionaryId, DictIndex][]> {
-    const got = await Promise.all(DICTIONARIES.map(async (id) => [id, await this.plugin.store.dictIndex(id)] as const));
+    const got = await Promise.all(ordered(DICTIONARIES, this.plugin.settings?.dictionaryOrder).map(async (id) => [id, await this.plugin.store.dictIndex(id)] as const));
     return got.filter((x): x is [DictionaryId, DictIndex] => !!x[1]);
   }
 
@@ -173,6 +174,14 @@ export class DictionaryPanel extends ItemView {
     const art = (await this.plugin.store.dictShard(dict, info.shard))?.[id];
     const i = art?.blocks.findIndex((b) => b.type === "h" && b.level === 1 && b.text === part) ?? -1;
     return i >= 0 ? i : undefined;
+  }
+
+  /** Draw the panel again, after dictionaries were added, removed or reordered. */
+  async refresh(): Promise<void> {
+    const v = this.view;
+    const dict = v.kind === "article" ? v.t.dict : v.kind === "candidates" ? v.dict : null;
+    if (dict && !(await this.plugin.store.dictIndex(dict))) this.view = { kind: "empty" };
+    await this.render();
   }
 
   async back(): Promise<void> {

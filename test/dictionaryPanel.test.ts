@@ -127,6 +127,16 @@ describe("two dictionaries", () => {
     await panel.showLookup("Zi");
     expect([...el.querySelectorAll(".catena-dict-suggestion")].map((a) => a.textContent)).toEqual(["ZION"]);
   });
+  it("shows the dictionary first that the user chose, and copes with its removal", async () => {
+    const { panel, plugin, el } = setup({ two: true });
+    plugin.settings = { dictionaryOrder: ["tyndale"] };
+    await panel.showLookup("Zion");
+    expect(el.textContent).toContain("Tyndale on Zion.");
+    const index = plugin.store.dictIndex;
+    plugin.store.dictIndex = async (d: string) => (d === "tyndale" ? null : index(d));
+    await panel.refresh();
+    expect(el.textContent).toContain("Type a term and press Enter");
+  });
   it("shows no switch when there is only one", async () => {
     const { panel, el } = setup();
     await panel.showLookup("Zion");

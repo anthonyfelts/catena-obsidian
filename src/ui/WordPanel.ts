@@ -5,8 +5,10 @@ import { BOOKS } from "../core/canon";
 import { LEXICON_NAMES, LEXICONS, type LexiconId, lookupLexicon, normalize, shard } from "../core/greek";
 import type { BdagEntry, GreekWord, LemmaInfo } from "../core/greek";
 import { expandMorph } from "../core/morph";
+import type { VerseMap } from "../core/types";
 import { parseVerseKey } from "../core/verses";
-import { buildBdagDom } from "./bdagDom";
+import { ordered } from "../core/order";
+import { buildBdagDom, linkBdagRefs } from "./bdagDom";
 import { openStudyPage } from "./bibleNav";
 import { renderGreekLine } from "./greekLine";
 
@@ -45,6 +47,11 @@ export class WordPanel extends ItemView {
   async setWord(w: WordRef): Promise<void> {
     if (this.word && (this.word.key !== w.key || this.word.index !== w.index)) this.history.push(this.word);
     this.word = w;
+    await this.render();
+  }
+
+  /** Draw the word again, after lexicons were added, removed or reordered. */
+  async refresh(): Promise<void> {
     await this.render();
   }
 
@@ -138,7 +145,7 @@ export class WordPanel extends ItemView {
   /** The first lexicon is open, others are folded below it. Returns whether Abbott-Smith is among them. */
   private async renderLexicons(out: HTMLElement, lemma: string): Promise<boolean> {
     const shown: LexiconId[] = [];
-    for (const id of LEXICONS) {
+    for (const id of ordered(LEXICONS, this.plugin.settings?.lexiconOrder)) {
       const section = document.createElement("div");
       section.className = "catena-vp-section";
       const title = { cls: "catena-vp-section-title", text: LEXICON_NAMES[id] };
@@ -163,7 +170,7 @@ export class WordPanel extends ItemView {
       const res = await lookupLexicon(this.plugin.store, id, lemma);
       if (!res) return false;
       if (res.entries.length) {
-        this.showEntries(body, res.entries);
+        await this.showEntries(id, body, res.entries);
         return true;
       }
       body.createDiv({ cls: "catena-vp-none", text: `No exact ${LEXICON_NAMES[id]} entry` });
@@ -189,7 +196,7 @@ export class WordPanel extends ItemView {
     view.empty();
     try {
       const entries = (await this.plugin.store.lexiconShard(id, shard(cand)))?.[cand] ?? [];
-      if (entries.length) this.showEntries(view, entries);
+      if (entries.length) await this.showEntries(id, view, entries);
       else view.createDiv({ cls: "catena-vp-none", text: "No entry" });
     } catch (e) {
       console.error(`Catena word panel (${id} candidate):`, e);
@@ -197,14 +204,27 @@ export class WordPanel extends ItemView {
     }
   }
 
-  private showEntries(body: HTMLElement, entries: BdagEntry[]): void {
+  /** The default Bible's verses, or null: then BDAG's references stay plain text. */
+  private async verses(): Promise<VerseMap["books"] | null> {
+    try {
+      const { store } = this.plugin;
+      return (await store.versemap((await store.settings()).default_translation)).books;
+    } catch {
+      return null;
+    }
+  }
+
+  private async showEntries(id: LexiconId, body: HTMLElement, entries: BdagEntry[]): Promise<void> {
+    const books = id === "bdag" ? await this.verses() : null; // BDAG's file has no links of its own
+    const open = (key: string) => {
+      const p = parseVerseKey(key);
+      if (p) void openStudyPage(this.plugin.app, p.book, p.chapter, p.verse).catch(console.error);
+    };
     for (const e of entries) {
       const box = body.createDiv({ cls: "catena-wp-bdag-entry" });
       if (!e.html.includes("catena-bdag-hw")) box.createDiv({ cls: "catena-wp-headword", text: e.headword });
-      buildBdagDom(e.html, box, (key) => {
-        const p = parseVerseKey(key);
-        if (p) void openStudyPage(this.plugin.app, p.book, p.chapter, p.verse).catch(console.error);
-      });
+      buildBdagDom(e.html, box, open);
+      if (books) linkBdagRefs(box, (b, c, v) => !!books[b]?.[c]?.[v], open);
     }
   }
 

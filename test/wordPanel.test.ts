@@ -39,9 +39,11 @@ function setup(over: { chapter?: unknown; bdag?: boolean; abbottSmith?: boolean;
     [key]: lem("πτωχός", over.count ?? 3, [["Matthew 5:3", 2], ["Luke 6:20", 0], ["Luke 7:22", 0]]),
     [key2]: lem("μακάριος", 1, [["Matthew 5:3", 0]]),
   };
-  const bdag = { [normalize("πτωχός")]: [{ headword: "πτωχός, ή, όν", html: '<div><span class="catena-bdag-hw">πτωχός, ή, όν</span> BDAGBODY</div>' }] };
+  const bdag = { [normalize("πτωχός")]: [{ headword: "πτωχός, ή, όν", html: '<div><span class="catena-bdag-hw">πτωχός, ή, όν</span> BDAGBODY <b class="catena-bdag-gloss">Lk 6:20,</b> cp. <b>7:22</b>; 1 Cl 5:1</div>' }] };
   const store = {
     greekChapter: async (b: string, c: number) => (over.chapter !== undefined ? over.chapter : b === "Matthew" && c === 5 ? CHAPTER : b === "Luke" ? { "20": [w("x", "πτωχός")], "22": [w("y", "z"), w("q", "πτωχός")] } : null),
+    settings: async () => ({ default_translation: "nasb", translations: {} }),
+    versemap: async () => ({ books: { Luke: { "6": { "20": {} }, "7": { "22": {} } } } }),
     lemmaShard: async () => lemmas,
     lexiconIndex: async (id: string) => (id === "abbott-smith" ? (over.abbottSmith ? { bare: {}, tagnt: {} } : null) : over.bdag === false ? null : { bare: { μακαριοσ: [normalize("μακάριος")], πτωχοσ: [normalize("πτωχός")] }, tagnt: {} }),
     lexiconShard: async (id: string) => (id === "bdag" ? bdag : { [normalize("πτωχός")]: [{ headword: "πτωχός", html: 'ASBODY <a class="catena-lex-ref" data-key="Luke 6:20">Luke 6:20</a> <a class="catena-lex-ref" data-key="nonsense">x</a>' }] }),
@@ -64,6 +66,23 @@ describe("WordPanel", () => {
     expect(fold.textContent).toContain("ASBODY");
     expect(el.textContent!.indexOf("BDAGBODY")).toBeLessThan(el.textContent!.indexOf("ASBODY"));
     expect(el.textContent).toContain("edited by STEPBible.org");
+  });
+  it("shows the lexicon first that the user chose", async () => {
+    const { panel, el } = setup({ abbottSmith: true });
+    (panel as any).plugin.settings.lexiconOrder = ["abbott-smith"];
+    await panel.refresh();
+    await panel.setWord({ key: "Matthew 5:3", index: 2 });
+    expect(el.querySelector("details.catena-wp-lexicon summary")?.textContent).toBe("BDAG");
+  });
+  it("links the verses in BDAG's text and changes none of it", async () => {
+    const { panel, el } = setup();
+    await panel.setWord({ key: "Matthew 5:3", index: 2 });
+    const entry = el.querySelector(".catena-wp-bdag-entry")!;
+    expect(entry.textContent).toBe("πτωχός, ή, όν BDAGBODY Lk 6:20, cp. 7:22; 1 Cl 5:1");
+    const links = [...entry.querySelectorAll<HTMLElement>("a.catena-lex-ref")];
+    expect(links.map((a) => [a.textContent, a.parentElement!.tagName])).toEqual([["Lk 6:20", "B"], ["7:22", "B"]]);
+    links[1].click();
+    expect(openStudyPage).toHaveBeenLastCalledWith(expect.anything(), "Luke", 7, 22);
   });
   it("shows Abbott-Smith open when it is the only lexicon; its verses open the study page", async () => {
     const { panel, el } = setup({ abbottSmith: true, bdag: false });

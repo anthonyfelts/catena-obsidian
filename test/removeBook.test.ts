@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Store } from "../src/core/store";
 import { REGION_END, REGION_START } from "../src/core/verify";
-import { hasOwnerWriting, removeFromVault } from "../src/jobs/removeBook";
+import { hasOwnerWriting, removeFromVault, removeReference } from "../src/jobs/removeBook";
 import { memImportIO } from "./stubs/memImportIO";
 
 const note = (intro = "", notes = "", extra = "") =>
@@ -61,5 +61,14 @@ describe("removeFromVault", () => {
     await expect(removeFromVault(io, { ...book, id: "../x" })).rejects.toThrow("invalid");
     await removeFromVault(io, { ...book, notePath: "Bible/Genesis/Genesis 1.md" });
     expect(io.files.has("Bible/Genesis/Genesis 1.md")).toBe(true);
+  });
+});
+
+describe("removeReference", () => {
+  it("trashes only the chosen lexicon or dictionary", async () => {
+    const io = memImportIO({ "_system/lexicons/bdag/index.json": "{}", "_system/lexicons/bdag/entries/alpha.json": "{}", "_system/lexicons/abbott-smith/index.json": "{}", "_system/dictionaries/abd/index.json": "{}" });
+    await removeReference(io, { kind: "lexicons", id: "bdag" });
+    expect([...io.files.keys()].sort()).toEqual(["_system/dictionaries/abd/index.json", "_system/lexicons/abbott-smith/index.json"]);
+    await expect(removeReference(io, { kind: "lexicons", id: "../x" as "bdag" })).rejects.toThrow("invalid id");
   });
 });

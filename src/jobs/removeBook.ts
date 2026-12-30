@@ -1,6 +1,8 @@
 /** Remove an imported book or Bible. Everything goes to the trash, and the user's writing stays. */
 import type { Settings } from "../core/types";
 import { REGION_END, REGION_START } from "../core/verify";
+import type { DictionaryId } from "../core/dictionary";
+import type { LexiconId } from "../core/greek";
 import type { ImportIO } from "./importWriter";
 
 const ID = /^[a-z0-9-]+$/;
@@ -48,4 +50,12 @@ export async function removeFromVault(io: ImportIO, r: Removal, flush: (path: st
   await trashIfThere(io, `_system/epubs/${r.id}.epub`);
   await trashIfThere(io, `_system/${r.kind === "bible" ? "bibles" : "books"}/${r.id}`);
   return { noteKept };
+}
+
+export type Reference = { kind: "lexicons"; id: LexiconId } | { kind: "dictionaries"; id: DictionaryId };
+
+/** A lexicon or dictionary is only its data folder: nothing the user wrote is in it. */
+export async function removeReference(io: ImportIO, r: Reference): Promise<void> {
+  if (!ID.test(r.id)) throw new Error(`invalid id ${r.id}`);
+  await trashIfThere(io, `_system/${r.kind}/${r.id}`);
 }

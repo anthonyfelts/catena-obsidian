@@ -1,6 +1,6 @@
 {
   "name": "catena-obsidian",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Bible and library study: EPUB reader, highlights, Scripture links.",
   "scripts": {

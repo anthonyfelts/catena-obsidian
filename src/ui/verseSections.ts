@@ -7,6 +7,7 @@ import { buildChapterCites, type ChapterCite } from "../core/studyRows";
 import { groupCitesByBook, page, PAGE_SIZE } from "../core/versePanel";
 import type { StudyNote, Target } from "../core/types";
 import { openReader } from "./ReaderView";
+import { ordered } from "../core/order";
 import { DICTIONARIES, DICTIONARY_NAMES, type DictCite, type DictionaryId } from "../core/dictionary";
 
 export type NoteItem = StudyNote & { bibleId: string; source: string };
@@ -165,7 +166,7 @@ export function renderCites(plugin: CatenaPlugin, panel: HTMLElement, data: Page
       if (ref.snippet) item.createDiv({ cls: "catena-sp-snippet", text: ref.snippet });
     });
   }
-  for (const id of DICTIONARIES) {
+  for (const id of ordered(DICTIONARIES, plugin.settings?.dictionaryOrder)) {
     const dict = (data.dict?.get(key) ?? []).filter((c) => c.dict === id);
     if (!dict.length) continue;
     // Anchor's key is from when it was the only one: folded groups stay folded

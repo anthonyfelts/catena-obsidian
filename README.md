@@ -42,7 +42,9 @@ Clicking a Greek word opens its lexicon entry in the Word panel. With the Greek 
 - *Add Abbott-Smith*: G. Abbott-Smith's *Manual Greek Lexicon of the New Testament* (1922) as edited by [STEPBible](https://STEPBible.github.io/STEPBible-Data) (CC BY 4.0), downloaded from there. Setup adds it with the Greek. A verse reference opens its study page.
 - *Add BDAG*: from your own licensed copy as one HTML file in the layout Catena knows; PDF and EPUB files can't be read. It is never uploaded.
 
-With both, BDAG is shown first and Abbott-Smith is folded below it.
+With both, BDAG is shown first and Abbott-Smith is folded below it; *Show first* in Settings changes that. *Remove* moves a lexicon to the trash.
+
+BDAG's file has no links, so Catena finds the Bible references in its text when it shows an entry and links them to the study page. The stored text is not changed. References to other ancient works stay plain text, and so do Old Testament chapters that BDAG numbers differently from English Bibles, such as most Psalms.
 
 ### Bible dictionaries
 
@@ -51,7 +53,7 @@ Settings > *Bible dictionary* offers what is missing:
 - *Add Tyndale*: the *Tyndale Open Bible Dictionary*, 6,010 articles by Tyndale House Publishers (CC BY-SA 4.0), downloaded from [their site](https://tyndaleopenresources.com) (24 MB). Maps and pictures are not included.
 - *Add Anchor*: the *Anchor Bible Dictionary* from your own licensed copy, as one PDF with the article index at the front. It is never uploaded. Reading its 9,900 pages takes several minutes.
 
-With both, Anchor's article is shown first, with a link to Tyndale's on the same subject.
+With both, Anchor's article is shown first, with a link to Tyndale's on the same subject; *Show first* in Settings changes that. *Remove* moves a dictionary to the trash.
 
 ### Add, edit and remove books
 
