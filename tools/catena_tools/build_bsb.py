@@ -24,6 +24,7 @@ _PARAGRAPHS = {"p": "p", "lf": "p", "q1": "q1", "q2": "q2", "qr": "qr", "pc": "p
 _LINE = re.compile(r"\\([a-z]+\d*)(?:[ \t]+|$)(.*)", re.S)
 _TOKEN = re.compile(r"\\\+?([a-z]+\d*)(\*| |(?=\\)|$)")
 _REF_TARGET = re.compile(r"([1-3A-Z][A-Z]{2}) (\d+)(?::(\d+))?")
+# Inside every page: Obsidian blocks stylesheets a book loads from its own files.
 _CSS = """body { line-height: 1.5; margin: 0 1em; }
 h1 { font-size: 1.5em; } h2 { font-size: 1.1em; margin: 1.4em 0 .3em; }
 h3 { font-size: 1em; font-style: italic; font-weight: normal; margin: 1em 0 .2em; }
@@ -55,6 +56,7 @@ class _Book:
 def _clean(text: str) -> str:
     """Remove slips in the USFM that the publisher's plain-text edition doesn't have: a doubled
     closing quote ending a chapter-long speech, "..." placeholders, and missing spaces."""
+    text = text.replace("evenif", "even if")
     text = re.sub(r"’’(?=(?:\\wj\*)?\s*$)", "", text)
     text = re.sub(r"\s*(?:\\add )?\. \. \.(?:\\add\*)?", "", text)
     text = re.sub(r"\\f\*(?=(?:\\(?:add|wj) )?[\w“‘])", r"\\f* ", text)
@@ -239,7 +241,7 @@ def _page(title: str, body: str) -> str:
     return ('<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE html>\n'
             '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" '
             f'lang="en" xml:lang="en"><head><title>{escape(title)}</title>'
-            '<link rel="stylesheet" type="text/css" href="style.css"/></head>\n'
+            f'<style>{_CSS}</style></head>\n'
             f"<body>\n{body}\n</body></html>\n")
 
 
@@ -296,7 +298,7 @@ def build_bsb(usfm_zip: Path, out: Path) -> dict[str, int]:
            f'<meta property="dcterms:modified">{date}T00:00:00Z</meta></metadata><manifest>'
            '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>'
            '<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>'
-           f'<item id="css" href="style.css" media-type="text/css"/>{items}</manifest>'
+           f'{items}</manifest>'
            f'<spine toc="ncx">{refs}</spine></package>')
     ncx = ('<?xml version="1.0" encoding="utf-8"?>\n<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" '
            f'version="2005-1"><head><meta name="dtb:uid" content="{uid}"/></head>'
@@ -307,7 +309,7 @@ def build_bsb(usfm_zip: Path, out: Path) -> dict[str, int]:
                 'xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile '
                 'full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>'
                 "</rootfiles></container>"),
-               ("OEBPS/content.opf", opf), ("OEBPS/toc.ncx", ncx), ("OEBPS/style.css", _CSS),
+               ("OEBPS/content.opf", opf), ("OEBPS/toc.ncx", ncx),
                ("OEBPS/nav.xhtml", _page("Contents", f'<nav epub:type="toc"><ol>{"".join(nav)}</ol></nav>'))]
     members += [(f"OEBPS/{n}", t) for n, t in files]
     out.parent.mkdir(parents=True, exist_ok=True)

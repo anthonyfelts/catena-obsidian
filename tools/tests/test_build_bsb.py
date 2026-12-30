@@ -107,6 +107,7 @@ def test_links_and_notes(built):
     assert 'epub:type="noteref" href="#fn1"' in g and 'epub:type="footnote" id="fn1"' in g
     assert "<i>other words</i>" in g
     assert "\\" not in g and "|" not in g
+    assert "<style>" in g and "<link" not in g  # Obsidian blocks linked stylesheets
 
 
 def test_title_page_states_source(built):

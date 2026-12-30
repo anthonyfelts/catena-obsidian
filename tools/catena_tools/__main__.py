@@ -28,8 +28,10 @@ def _import_bible(args) -> int:
 
     vault, root = _roots(args)
     try:
-        rep = import_bible(vault, root, Path(args.epub), BIBLE_PROFILES[args.profile],
-                           args.default)
+        profile = (_detect_bible(Path(args.epub)) if args.profile == "auto"
+                   else BIBLE_PROFILES[args.profile])
+        rep = import_bible(vault, root, Path(args.epub), profile, args.default,
+                           no_original=args.no_original)
     except (CopyConflict, ValueError) as e:  # ValueError covers corrupt JSON
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -42,13 +44,51 @@ def _import_bible(args) -> int:
     return 1 if rep.skipped else 0
 
 
+def _detect_bible(path: Path):
+    from .bible import parse_bible
+    from .epub import Epub
+    from .import_bible import check_complete
+    from .profile import detect_bible_profile
+
+    with Epub(path) as epub:
+        profile = detect_bible_profile(epub)
+        if profile is None:
+            raise ValueError("this is not a Bible layout Catena knows")
+        check_complete(parse_bible(epub, profile), profile.label)
+    print(f"layout: {profile.label}")
+    return profile
+
+
+def _set_default(args) -> int:
+    from .import_bible import set_default
+    from .profile import BIBLE_PROFILES
+
+    vault, root = _roots(args)
+    try:
+        rep = set_default(vault, root, args.translation)
+    except (OSError, ValueError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    label = BIBLE_PROFILES[args.translation].label
+    print(f"default Bible: {label}")
+    print(f"study pages changed: {rep.updated + rep.created}")
+    for p in rep.skipped:
+        print(f"  left alone (its markers are missing or damaged): {p}")
+    if rep.missing:
+        print(f"no text in {label}: " + ", ".join(rep.missing))
+    if (vault / "_system" / "greek").is_dir():
+        print("next: run import-greek-nt again, so the Greek follows this Bible's verse numbers")
+    return 0
+
+
 def _import_book(args) -> int:
     from .epub import CopyConflict
     from .import_book import import_book
 
     vault, root = _roots(args)
     try:
-        rep = import_book(vault, root, Path(args.epub), args.id, args.title)
+        rep = import_book(vault, root, Path(args.epub), args.id, args.title,
+                          bible_book=args.bible_book, no_original=args.no_original)
     except (CopyConflict, ValueError) as e:  # ValueError covers corrupt JSON, missing verse map
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -65,12 +105,19 @@ def _import_book(args) -> int:
     return 0
 
 
+def _default_bible(vault: Path) -> str:
+    from .manifest import read_json
+
+    return read_json(vault / "_system" / "settings.json", {}).get("default_translation") or "nasb2020"
+
+
 def _import_greek_nt(args) -> int:
     from .import_greek_nt import import_greek_nt
 
     vault, root = _roots(args)
     try:
-        rep = import_greek_nt(vault, root, [Path(f) for f in args.files], args.translation)
+        rep = import_greek_nt(vault, root, [Path(f) for f in args.files],
+                              args.translation or _default_bible(vault))
     except (OSError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -204,20 +251,30 @@ def main(argv=None) -> int:
     from .profile import BIBLE_PROFILES
 
     parser = argparse.ArgumentParser(prog="catena_tools")
+    parser.add_argument("--progress", action="store_true", help="print progress lines")
     sub = parser.add_subparsers(dest="command", required=True)
     ib = sub.add_parser("import-bible", help="import a Bible EPUB")
     ib.add_argument("epub")
-    ib.add_argument("--profile", required=True, choices=sorted(BIBLE_PROFILES))
+    ib.add_argument("--profile", required=True, choices=["auto", *sorted(BIBLE_PROFILES)])
     ib.add_argument("--default", action="store_true")
+    ib.add_argument("--no-original", action="store_true",
+                    help="the EPUB is temporary: keep no record of it, only of the vault's copy")
     ib.add_argument("--vault")
+    sd = sub.add_parser("set-default", help="make an imported Bible the default")
+    sd.add_argument("translation")
+    sd.add_argument("--vault")
     bk = sub.add_parser("import-book", help="import a commentary or other book EPUB")
     bk.add_argument("epub")
     bk.add_argument("--id", help="book id (default: slug of author surname and title)")
     bk.add_argument("--title", help="short title for the book note (default: EPUB title before ':')")
+    bk.add_argument("--bible-book", help="the Bible book a commentary covers, or none "
+                                         "(default: the saved answer, else the library folder)")
+    bk.add_argument("--no-original", action="store_true",
+                    help="the EPUB is temporary: keep no record of it, only of the vault's copy")
     bk.add_argument("--vault")
     gk = sub.add_parser("import-greek-nt", help="import TAGNT files as NA28 chapter and lemma data")
     gk.add_argument("files", nargs="+")
-    gk.add_argument("--translation", default="nasb2020")
+    gk.add_argument("--translation", help="whose verse numbers to follow (default: the default Bible)")
     gk.add_argument("--vault")
     lx = sub.add_parser("import-lexicon", help="import the BDAG lexicon HTML")
     lx.add_argument("html")
@@ -245,6 +302,17 @@ def main(argv=None) -> int:
     bb.add_argument("usfm")
     bb.add_argument("out")
     args = parser.parse_args(argv)
+    if args.progress:
+        from . import progress
+
+        with progress.listen(lambda step, done, total: print(f"progress\t{done}\t{total}\t{step}", flush=True)):
+            return _run(args)
+    return _run(args)
+
+
+def _run(args) -> int:
+    if args.command == "set-default":
+        return _set_default(args)
     if args.command == "import-bible":
         return _import_bible(args)
     if args.command == "import-book":

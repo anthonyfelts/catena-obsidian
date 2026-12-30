@@ -9,6 +9,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Callable, Literal
 
+from lxml.cssselect import CSSSelector
+
 from .canon import resolve_book
 from .dom import iter_blocks, parse_xhtml
 from .epub import Epub
@@ -111,3 +113,36 @@ NKJV = BibleProfile("nkjv", "NKJV", "verse-id", None, "p.ahaft, p.ah",
 BSB = BibleProfile("bsb", "BSB", "verse-id", None, "h2.section", ["sup.v"],
                    ["a.note", "p.parallel", "p.division", "p.psalm-title", "p.acrostic"])
 BIBLE_PROFILES = {p.id: p for p in (NASB2020, ESV2007, NKJV, BSB)}
+
+
+# What only this publisher's layout has, and how often at least, counted over the whole EPUB.
+_SIGNATURES = {"nasb2020": "sup.calibre14, b.calibre9", "esv2007": "b[id^='v'] > big",
+               "nkjv": "span.ver[id]", "bsb": "sup.v[id]"}
+_MIN_SIGNATURE = 300
+
+
+def detect_bible_profile(epub: Epub) -> BibleProfile | None:
+    """The Bible profile whose markup this EPUB uses, or None. NASB's class names are generic, so it
+    also needs chapter heads that name Bible chapters."""
+    sels = {k: CSSSelector(v) for k, v in _SIGNATURES.items()}
+    head = CSSSelector(NASB2020.chapter_heading)
+    counts, heads = dict.fromkeys(sels, 0), 0
+    for item in epub.spine:
+        if "html" not in item.media_type:
+            continue
+        try:
+            body = parse_xhtml(epub.read(item.href))
+        except (ValueError, KeyError, zipfile.BadZipFile):
+            continue
+        for el in body.iter():
+            if isinstance(el.tag, str) and "}" in el.tag:
+                el.tag = el.tag.rsplit("}", 1)[1]
+        for k, sel in sels.items():
+            counts[k] += len(sel(body))
+        for h in head(body):
+            m = re.match(r"\s*(.+?)\s+\d+\b", "".join(h.itertext()))
+            heads += bool(m and resolve_book(m[1]))
+        best = max(counts, key=counts.get)
+        if counts[best] >= _MIN_SIGNATURE and (best != "nasb2020" or heads >= 10):
+            return BIBLE_PROFILES[best]
+    return None

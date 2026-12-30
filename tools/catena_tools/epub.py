@@ -12,6 +12,8 @@ from urllib.parse import unquote
 
 from lxml import etree
 
+from .fsutil import link_or_copy
+
 NS = {
     "c": "urn:oasis:names:tc:opendocument:xmlns:container",
     "o": "http://www.idpf.org/2007/opf",
@@ -173,7 +175,7 @@ def copy_readonly(src: Path, dst: Path) -> CopyResult:
         try:
             shutil.copyfile(src, tmp)
             os.chmod(tmp, 0o444)
-            os.link(tmp, dst)  # atomic, and never replaces a file that appeared meanwhile
+            link_or_copy(tmp, dst)  # atomic, and never replaces a file that appeared meanwhile
             return CopyResult(digest, digest)
         except FileExistsError:
             pass

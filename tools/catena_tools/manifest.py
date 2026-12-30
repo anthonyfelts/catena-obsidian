@@ -38,9 +38,22 @@ def relative_path(path: Path, root: Path) -> str:
         return str(path)
 
 
-def build_manifest(*, source: str, source_sha256: str, copy: str, copy_sha256: str,
+def original(vault: Path, project_root: Path, epub_path: Path, copy_rel: str, manifest: Path,
+             sha256: str, no_original: bool) -> dict:
+    """The manifest's record of the library original. None is recorded when there is no lasting
+    original; re-importing from the vault's own copy keeps what was recorded before."""
+    copy = Path(vault) / copy_rel
+    if copy.exists() and os.path.samefile(epub_path, copy):
+        old = read_json(manifest, {})
+        return {k: old[k] for k in ("source", "source_sha256") if k in old}
+    if no_original:
+        return {}
+    return {"source": relative_path(epub_path, project_root), "source_sha256": sha256}
+
+
+def build_manifest(*, origin: dict, copy: str, copy_sha256: str,
                    content_fingerprint: str, regions: dict[str, str] | None = None) -> dict:
-    m = {"source": source, "source_sha256": source_sha256, "copy": copy,
+    m = {**origin, "copy": copy,
          "copy_sha256": copy_sha256, "content_fingerprint": content_fingerprint,
          "imported_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     if regions is not None:

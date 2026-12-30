@@ -11,7 +11,9 @@ from urllib.parse import quote
 
 from .dom import Block, _local, block_location, iter_blocks, parse_xhtml
 from .epub import Epub, content_fingerprint, copy_readonly
-from .manifest import build_manifest, read_json, relative_path, write_json_atomic
+from . import progress
+from .canon import resolve_book
+from .manifest import build_manifest, original, read_json, write_json_atomic
 from .profile import BookProfile, guess_book_profile, load_or_guess
 from .refs import RefContext, detect
 from .sections import SectionResult, find_sections, guess_style
@@ -154,6 +156,7 @@ def _detect_all(epub: Epub, profile: BookProfile, books: dict) -> tuple[list[dic
     index_hrefs = _index_hrefs(epub)
     skipped_index = 0
     for item in epub.spine:
+        progress.report("Finding verse references", item.index + 1, len(epub.spine))
         if "html" not in item.media_type:
             continue
         if item.href in index_hrefs:
@@ -255,10 +258,23 @@ def _check_note_owner(note: Path, book_id: str) -> None:
             "pass --title to give this book its own note")
 
 
+def _bible_book(name: str | None) -> str | None:
+    if name is None or name.lower() == "none":
+        return None
+    book = resolve_book(name)
+    if book is None:
+        raise ValueError(f"unknown Bible book {name!r}")
+    return book
+
+
 def import_book(vault: Path, project_root: Path, epub_path: Path, book_id: str | None,
-                short_title: str | None) -> BookReport:
+                short_title: str | None, bible_book: str | None = None,
+                no_original: bool = False) -> BookReport:
+    """`bible_book` is the book a commentary covers, or "none"; it replaces a saved answer. When it
+    is not given, the saved answer or the library folder decides."""
     vault, project_root, epub_path = Path(vault), Path(project_root), Path(epub_path)
     books = _load_versemap(vault)
+    chosen = _bible_book(bible_book)
     with Epub(epub_path) as epub:
         title, author = epub.title, epub.creator or ""
         book_id = default_book_id(title, author) if book_id is None else book_id
@@ -275,6 +291,8 @@ def import_book(vault: Path, project_root: Path, epub_path: Path, book_id: str |
         profile = load_or_guess(
             out / "profile.json",
             lambda: guess_book_profile(epub, _library_relpath(epub_path, project_root)))
+        if bible_book is not None and profile.default_book != chosen:
+            profile.default_book, profile.section_style = chosen, None  # the style depends on the book
         if profile.section_style is None:
             profile.section_style = guess_style(epub, profile.default_book, books)
             (out / "profile.json").write_text(profile.to_json(), encoding="utf-8")
@@ -296,7 +314,8 @@ def import_book(vault: Path, project_root: Path, epub_path: Path, book_id: str |
         warnings.warn(f"book note not updated ({res.status}): {note}", stacklevel=2)
 
     write_json_atomic(out / "manifest.json", build_manifest(
-        source=relative_path(epub_path, project_root), source_sha256=copied.source_sha256,
+        origin=original(vault, project_root, epub_path, copy_rel, out / "manifest.json",
+                        copied.source_sha256, no_original),
         copy=copy_rel, copy_sha256=copied.copy_sha256, content_fingerprint=fingerprint))
 
     by_conf = {c: n for c in CONFIDENCES if (n := sum(r["confidence"] == c for r in refs))}

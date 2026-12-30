@@ -33,9 +33,11 @@ Run as `.venv/bin/python -m catena_tools <command>`; `<command> --help` lists th
 
 | Command | What it does |
 |---|---|
-| `import-bible <epub> --profile <id> [--default]` | Import a Bible EPUB. Profiles: `esv2007`, `nasb2020`, `nkjv`. `--default` makes it the default translation. |
-| `import-book <epub> --id <id> --title <title>` | Import a commentary or other book EPUB (see *Naming books*). |
-| `import-greek-nt <TAGNT files>... [--translation nasb2020]` | Import the TAGNT files as NA28 chapter and lemma data. |
+| `import-bible <epub> --profile <id> [--default]` | Import a Bible EPUB. Profiles: `bsb`, `esv2007`, `nasb2020`, `nkjv`, or `auto` to detect which one fits. `--default` makes it the default Bible. |
+| `set-default <id>` | Make an imported Bible the default: study pages get its verse text, everything outside the markers stays. Lists verses it has no text for. Run `import-greek-nt` again afterwards. |
+| `build-bsb <usfm.zip> <out.epub>` | Build the clean Berean Standard Bible EPUB (see below). |
+| `import-book <epub> --id <id> --title <title> [--bible-book <book>]` | Import a commentary or other book EPUB (see *Naming books*). `--bible-book` says which Bible book a commentary covers (`none` for any other book) and replaces the saved answer; without it, the library folder decides. |
+| `import-greek-nt <TAGNT files>... [--translation <id>]` | Import the TAGNT files as NA28 chapter and lemma data, following the verse numbers of the default Bible or the one given. |
 | `import-lexicon <html>` | Import the BDAG lexicon. Run `import-greek-nt` first: its lemmas are used for matching. |
 | `import-dictionary <pdf> --id <id> --title <title>` | Import the Anchor Bible Dictionary (see below). |
 | `verify` | Check that sources, EPUB copies and generated text are unmodified. |
@@ -43,6 +45,9 @@ Run as `.venv/bin/python -m catena_tools <command>`; `<command> --help` lists th
 | `export-canon <out-file>` | Export the book canon for the Obsidian plugin. |
 | `export-location-fixtures <out-file>` | Export synthetic DOM location fixtures for the Obsidian plugin's tests. |
 | `export-fingerprint-fixture <out-dir>` | Write a synthetic EPUB and its fingerprint for the Obsidian plugin's tests. |
+
+`import-bible` and `import-book` take `--no-original` when the EPUB is only temporary: `verify` then checks just the
+vault's copy. `--progress` before any command prints progress lines.
 
 Examples:
 
@@ -55,6 +60,19 @@ Examples:
 ```
 
 After `export-koreader`, run `make dist` in `~/repos/catena-koreader` and copy the plugin to the Kindle again.
+
+## Berean Standard Bible
+
+The BSB text is dedicated to the public domain. Its publisher's EPUB is awkward to read, so Catena builds its own from
+the publisher's USFM files:
+
+```bash
+curl -fLO https://bereanbible.com/bsb_usfm.zip
+.venv/bin/python -m catena_tools build-bsb bsb_usfm.zip bsb.epub
+.venv/bin/python -m catena_tools import-bible bsb.epub --profile auto
+```
+
+The same source always gives the same file. An unknown USFM marker stops the build, so text is never dropped silently.
 
 ## Bible dictionary
 

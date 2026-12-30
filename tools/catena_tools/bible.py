@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 
 from lxml.cssselect import CSSSelector
 
+from . import progress
 from .canon import BOOKS, resolve_book
 from .dom import Segment, iter_blocks, parse_xhtml
 from .epub import Epub
@@ -184,6 +185,7 @@ def parse_bible(epub: Epub, profile: BibleProfile) -> list[Chapter]:
     b = _Builder()
 
     for item in epub.spine:
+        progress.report("Reading the Bible", item.index + 1, len(epub.spine))
         if "html" not in item.media_type:
             continue
         try:
