@@ -14,7 +14,7 @@ from .epub import Epub, content_fingerprint, copy_readonly
 from . import progress
 from .canon import resolve_book
 from .manifest import build_manifest, original, read_json, write_json_atomic
-from .profile import BookProfile, guess_book_profile, load_or_guess
+from .profile import BookProfile, guess_book_profile, is_bible, load_or_guess
 from .refs import RefContext, detect
 from .sections import SectionResult, find_sections, guess_style
 from .regions import END, START, frontmatter_end, write_region
@@ -26,6 +26,8 @@ _BOLD = {"b", "strong"}
 _HEAD_CV = re.compile(r"\((\d{1,3}):\d|^(\d{1,3}):\d")
 _BAD_FILENAME = re.compile(r'[/\\:*?"<>|]')
 _INDEX_TITLE = re.compile(r"\bindex\b", re.I)
+# a shop's product number where the title should be ("B003ISJBT2 EBOK")
+_NO_TITLE = re.compile(r"B0[0-9A-Z]{8}\b")
 _VALID_ID = re.compile(r"[a-z0-9-]+")
 _NOTE_BOOK_ID = re.compile(r"^book_id:[ \t]*(\S+)[ \t]*\r?$", re.M)
 
@@ -269,18 +271,24 @@ def _bible_book(name: str | None) -> str | None:
 
 def import_book(vault: Path, project_root: Path, epub_path: Path, book_id: str | None,
                 short_title: str | None, bible_book: str | None = None,
-                no_original: bool = False) -> BookReport:
+                no_original: bool = False, kind: str | None = None) -> BookReport:
     """`bible_book` is the book a commentary covers, or "none"; it replaces a saved answer. When it
-    is not given, the saved answer or the library folder decides."""
+    is not given, the saved answer or the library folder decides. `kind`: "commentary" looks for
+    verse sections, "other" never does."""
     vault, project_root, epub_path = Path(vault), Path(project_root), Path(epub_path)
     books = _load_versemap(vault)
     chosen = _bible_book(bible_book)
     with Epub(epub_path) as epub:
+        bible = is_bible(epub)
+        if bible is not None:
+            raise ValueError(f"this is a Bible: {bible.label}")
         title, author = epub.title, epub.creator or ""
         book_id = default_book_id(title, author) if book_id is None else book_id
         if not _VALID_ID.fullmatch(book_id):
             raise ValueError(f"invalid book id {book_id!r}: use only a-z, 0-9 and '-'")
         short_title = short_title or default_short_title(title)
+        if _NO_TITLE.match(title):
+            title = short_title
         note = vault / "Books" / f"{note_filename(short_title)}.md"
         _check_note_owner(note, book_id)
         out = vault / "_system" / "books" / book_id
@@ -291,11 +299,16 @@ def import_book(vault: Path, project_root: Path, epub_path: Path, book_id: str |
         profile = load_or_guess(
             out / "profile.json",
             lambda: guess_book_profile(epub, _library_relpath(epub_path, project_root)))
+        if kind is not None and profile.kind != kind:
+            if profile.kind is not None or kind != "commentary":
+                profile.section_style = None  # else keep it: it may have been set by hand
+            profile.kind = kind
         if bible_book is not None and profile.default_book != chosen:
             profile.default_book, profile.section_style = chosen, None  # the style depends on the book
         if profile.section_style is None:
-            profile.section_style = guess_style(epub, profile.default_book, books)
-            (out / "profile.json").write_text(profile.to_json(), encoding="utf-8")
+            profile.section_style = ("none" if profile.kind == "other"
+                                     else guess_style(epub, profile.default_book, books))
+        (out / "profile.json").write_text(profile.to_json(), encoding="utf-8")
         found = find_sections(epub, profile.section_style, profile.default_book, books)
         refs, invalid, skipped_index = _detect_all(epub, profile, books)
         # Raw detections only: the plugin applies overrides.json at read time (one rule everywhere).

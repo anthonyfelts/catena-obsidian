@@ -90,7 +90,8 @@ def _import_book(args) -> int:
     vault, root = _roots(args)
     try:
         rep = import_book(vault, root, Path(args.epub), args.id, args.title,
-                          bible_book=args.bible_book, no_original=args.no_original)
+                          bible_book=args.bible_book, no_original=args.no_original,
+                          kind=args.kind)
     except (CopyConflict, ValueError) as e:  # ValueError covers corrupt JSON, missing verse map
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -272,6 +273,8 @@ def main(argv=None) -> int:
     bk.add_argument("epub")
     bk.add_argument("--id", help="book id (default: slug of author surname and title)")
     bk.add_argument("--title", help="short title for the book note (default: EPUB title before ':')")
+    bk.add_argument("--kind", choices=["commentary", "other"],
+                    help="other: never look for commentary sections")
     bk.add_argument("--bible-book", help="the Bible book a commentary covers, or none "
                                          "(default: the saved answer, else the library folder)")
     bk.add_argument("--no-original", action="store_true",

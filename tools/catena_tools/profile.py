@@ -30,18 +30,22 @@ class BookProfile:
     chapter_hints: dict[str, int] = field(default_factory=dict)
     # heading style of the verse sections (see sections.STYLES), "none", or None = not guessed yet
     section_style: str | None = None
+    # "commentary" or "other" when the user said so, None for books imported without saying
+    kind: str | None = None
 
     def to_json(self) -> str:
         d = asdict(self)
         if self.section_style is None:
             del d["section_style"]
+        if self.kind is None:
+            del d["kind"]
         return json.dumps(d, indent=2, ensure_ascii=False)
 
     @classmethod
     def from_json(cls, text: str) -> "BookProfile":
         d = json.loads(text)
         return cls(d["default_book"], bool(d["period_is_nonbiblical"]),
-                   {k: int(v) for k, v in d["chapter_hints"].items()}, d.get("section_style"))
+                   {k: int(v) for k, v in d["chapter_hints"].items()}, d.get("section_style"), d.get("kind"))
 
 
 def _spine_text(epub: Epub) -> str:
@@ -145,4 +149,22 @@ def detect_bible_profile(epub: Epub) -> BibleProfile | None:
         best = max(counts, key=counts.get)
         if counts[best] >= _MIN_SIGNATURE and (best != "nasb2020" or heads >= 10):
             return BIBLE_PROFILES[best]
+    return None
+
+
+# Quick look at the raw bytes, so ordinary books don't pay for the full detection.
+_RAW_SIGNATURE = re.compile(rb'class="(?:calibre14|calibre9|v)"|<span[^>]*\bclass="ver"|<b\b[^>]*\bid="v\d')
+
+
+def is_bible(epub: Epub) -> BibleProfile | None:
+    """The Bible profile this EPUB fits; None for any other book."""
+    n = 0
+    for item in epub.spine:
+        if "html" in item.media_type:
+            try:
+                n += len(_RAW_SIGNATURE.findall(epub.read(item.href)))
+            except (KeyError, zipfile.BadZipFile):
+                continue
+            if n >= _MIN_SIGNATURE:
+                return detect_bible_profile(epub)
     return None

@@ -51,11 +51,18 @@ def _text(el) -> str:
     return " ".join("".join(el.itertext()).split())
 
 
+class ProtectedBook(ValueError):
+    pass
+
+
 class Epub:
     def __init__(self, path: Path):
         self.path = Path(path)
-        self._zip = zipfile.ZipFile(self.path)
-        container = etree.fromstring(self._zip.read("META-INF/container.xml"))
+        try:
+            self._zip = zipfile.ZipFile(self.path)
+            container = etree.fromstring(self._zip.read("META-INF/container.xml"))
+        except (zipfile.BadZipFile, KeyError, etree.XMLSyntaxError) as e:
+            raise ValueError("this is not a readable EPUB file") from e
         self._opf_path = container.find(".//c:rootfile", NS).get("full-path")
         self._opf_dir = posixpath.dirname(self._opf_path)
         self._opf = etree.fromstring(self._zip.read(self._opf_path))
@@ -63,6 +70,18 @@ class Epub:
         for item in self._opf.iterfind(".//o:manifest/o:item", NS):
             self._manifest[item.get("id")] = item
         self.spine = self._build_spine()
+        self._refuse_protected()
+
+    def _refuse_protected(self) -> None:
+        """Many books encrypt only their fonts, which is harmless; encrypted text can't be read."""
+        try:
+            root = etree.fromstring(self._zip.read("META-INF/encryption.xml"))
+        except (KeyError, etree.XMLSyntaxError):
+            return
+        hidden = {posixpath.normpath(unquote(el.get("URI", "")))
+                  for el in root.iter("{http://www.w3.org/2001/04/xmlenc#}CipherReference")}
+        if hidden & {item.href for item in self.spine}:
+            raise ProtectedBook("this book has copy protection, so it can't be read")
 
     def _resolve(self, href: str, base_dir: str | None = None) -> str:
         base = self._opf_dir if base_dir is None else base_dir
