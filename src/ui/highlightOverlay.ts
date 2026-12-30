@@ -29,7 +29,7 @@ export type HlAnnotation = { value: string; catenaHl: { id: string; color: strin
 export function colorOf(name: string, colors: Record<string, string>): string {
   if (Object.prototype.hasOwnProperty.call(colors, name)) return colors[name];
   if (/^(#[0-9a-f]{3,8}|rgba?\(|hsla?\()/i.test(name)) return name;
-  return colors.yellow ?? "#fff3a3";
+  return colors.yellow ?? "#fad900";
 }
 
 const NS = "http://www.w3.org/2000/svg";

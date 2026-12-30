@@ -16,6 +16,14 @@ describe("bdagRefs", () => {
       "Mk 9:7 > Mark 9:7", "12:6 > Mark 12:6", "Lk 3:22 > Luke 3:22", "9:35 > Luke 9:35", "13:1 > Mark 13:1"]);
     expect(refs("in Mt (Gen 2:4) also 3:2")).toEqual(["Gen 2:4 > Genesis 2:4", "3:2 > Matthew 3:2"]);
   });
+  it("reads vs. as a verse of the chapter just mentioned", () => {
+    expect(refs("1 Cor 4:17, τέκνα vs. 14; Ro 16:5; cp. vss. 8f, 12 (1 Cl 5:7; vs. 3)")).toEqual([
+      "1 Cor 4:17 > 1 Corinthians 4:17", "14 > 1 Corinthians 4:14", "Ro 16:5 > Romans 16:5", "8f > Romans 16:8", "12 > Romans 16:12"]);
+    expect(refs("Mt; vs. 3")).toEqual([]);
+  });
+  it("reads the last verse of a list before a bracket", () => {
+    expect(refs("3J 2, 5, 11 (cp. Tob 10:13)")).toEqual(["3J 2 > 3 John 1:2", "5 > 3 John 1:5", "11 > 3 John 1:11"]);
+  });
   it("reads one-chapter books", () => {
     expect(refs("Jd 3, 7; Phlm 12; 2J 5")).toEqual(["Jd 3 > Jude 1:3", "7 > Jude 1:7", "Phlm 12 > Philemon 1:12", "2J 5 > 2 John 1:5"]);
   });

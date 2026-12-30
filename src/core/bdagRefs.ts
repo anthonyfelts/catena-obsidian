@@ -43,10 +43,12 @@ const TOKEN = new RegExp(
   `|(?<![\\p{L}\\d])((?:[1-4]${SPACE}?)?\\p{Lu}[\\p{L}]*)(\\.?),?${SPACE}+(?=\\d)` +
   "|(?<![\\p{L}\\d.:,])(\\d{1,3}):(\\d{1,3})[a-e]{0,3}(?:ff?|[-–](\\d{1,3})(?::(\\d{1,3}))?[a-e]?)?(?![\\p{L}\\d]|:\\d)" +
   // a book, or the writer Papias, named without a number: "in Mt also 3:2"
+  // "vs. 14": a verse of the chapter just mentioned
+  `|(?<![\\p{L}\\d])(vss?\\.${SPACE}*)(?=\\d)` +
   "|(?<![\\p{L}\\d])(Mt|Mk|Lk|J|Ac|Ro|Hb|Rv|Papias)(?![\\p{L}\\d.’'])",
   "gu");
 const VERSE = "(\\d{1,3})(?:ff?|[a-e]{1,3}|[-–]\\d{1,3}[a-e]?)?";
-const MORE = new RegExp(`,${SPACE}*${VERSE}(?=${SPACE}*(?:[;,.)\\]—=]|$|al\\.|v\\.l\\.|and${SPACE}\\d))(?!${SPACE}*[,.]\\d)(?![:.]\\d)`, "uy");
+const MORE = new RegExp(`,${SPACE}*${VERSE}(?=${SPACE}*(?:[;,.()[\\]—=]|$|al\\.|v\\.l\\.|and${SPACE}\\d))(?!${SPACE}*[,.]\\d)(?![:.]\\d)`, "uy");
 const ALONE = new RegExp(`${VERSE}(?![\\d:]|${SPACE}*\\p{L})`, "uy");
 
 type Source = { book: string | null; chapter: number };
@@ -97,7 +99,14 @@ export function bdagRefs(text: string, exists: (book: string, chapter: number, v
           TOKEN.lastIndex = more(end + v[0].length);
         }
       }
-    } else if (m[9]) now = { book: ABBR[m[9]] ?? null, chapter: 0 };
+    } else if (m[9]) {
+      ALONE.lastIndex = end;
+      const v = now.chapter ? ALONE.exec(text) : null;
+      if (v) {
+        add(end, end + v[0].length, Number(v[1]));
+        TOKEN.lastIndex = more(end + v[0].length);
+      }
+    } else if (m[10]) now = { book: ABBR[m[10]] ?? null, chapter: 0 };
     else {
       now = { ...now, chapter: Number(m[5]) };
       add(nameEnd === m.index ? nameStart : m.index, end, Number(m[6]));
