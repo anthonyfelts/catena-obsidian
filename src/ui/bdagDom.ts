@@ -1,5 +1,6 @@
 import { bdagRefs } from "../core/bdagRefs";
 import { parseVerseKey } from "../core/verses";
+import { wantsNewTab } from "./newTab";
 
 /** Rebuild imported lexicon HTML as DOM, keeping only the importer's whitelist (never innerHTML). */
 const TAGS = new Set(["div", "b", "i", "sup", "br", "span"]);
@@ -10,14 +11,14 @@ function allowedClass(tag: string, cls: string): boolean {
   return (tag === "span" && SPAN_CLASSES.has(cls)) || (tag === "b" && cls === "catena-bdag-gloss");
 }
 
-type OnVerse = (key: string) => void;
+type OnVerse = (key: string, newTab: boolean) => void;
 
 function verseLink(text: string, key: string, onVerse: OnVerse): HTMLElement {
   const a = document.createElement("a");
   a.className = "catena-lex-ref";
   a.href = "#";
   a.textContent = text;
-  a.onclick = (e) => { e.preventDefault(); onVerse(key); };
+  a.onclick = (e) => { e.preventDefault(); onVerse(key, wantsNewTab(e)); };
   return a;
 }
 

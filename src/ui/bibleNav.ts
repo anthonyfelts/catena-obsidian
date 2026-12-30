@@ -44,22 +44,22 @@ export async function openVerse(plugin: CatenaPlugin, key: string, translationId
 }
 
 /** Open a study page at a verse anchor; never creates a note (Notice when the page is missing). */
-export async function openStudyPage(app: App, book: string, chapter: number, verse: number, sourcePath = ""): Promise<boolean> {
+export async function openStudyPage(app: App, book: string, chapter: number, verse: number, sourcePath = "", newTab = false): Promise<boolean> {
   const name = noteName(book, chapter);
   if (!app.metadataCache.getFirstLinkpathDest(name, sourcePath)) {
     new Notice(`Catena: no study page "${name}" yet.`);
     return false;
   }
-  await app.workspace.openLinkText(`${name}#^v${verse}`, sourcePath, false);
+  await app.workspace.openLinkText(`${name}#^v${verse}`, sourcePath, newTab);
   return true;
 }
 
 /** Open a verse where the setting *Verse links open in* says. */
-export async function openVerseLink(plugin: CatenaPlugin, key: string): Promise<void> {
+export async function openVerseLink(plugin: CatenaPlugin, key: string, newTab = false): Promise<void> {
   const v = parseVerseKey(key);
   if (!v) return;
-  if (plugin.settings.verseLinkTarget === "reader") await openVerse(plugin, key);
-  else await openStudyPage(plugin.app, v.book, v.chapter, v.verse);
+  if (plugin.settings.verseLinkTarget === "reader") await openVerse(plugin, key, undefined, newTab);
+  else await openStudyPage(plugin.app, v.book, v.chapter, v.verse, "", newTab);
 }
 
 export class GoToVerseModal extends Modal {

@@ -42,7 +42,7 @@ Clicking a Greek word opens its lexicon entry in the Word panel. With the Greek 
 - *Add Abbott-Smith*: G. Abbott-Smith's *Manual Greek Lexicon of the New Testament* (1922) as edited by [STEPBible](https://STEPBible.github.io/STEPBible-Data) (CC BY 4.0), downloaded from there. Setup adds it with the Greek.
 - *Add BDAG*: from your own licensed copy as one HTML file in the layout Catena knows; PDF and EPUB files can't be read. It is never uploaded.
 
-With both, BDAG is shown first and Abbott-Smith is folded below it; *Show first* in Settings changes that. *Remove* moves a lexicon to the trash. Verse links in the Word panel open your default Bible in the reader, or the study page if *Verse links open in* says so.
+With both, BDAG is shown first and Abbott-Smith is folded below it; *Show first* in Settings changes that. *Remove* moves a lexicon to the trash. Verse links in the Word panel open your default Bible in the reader, or the study page if *Verse links open in* says so. Command-click (Ctrl-click on Windows and Linux) opens a link in a new tab.
 
 BDAG's file has no links, so Catena finds the Bible references in its text when it shows an entry and links them. The stored text is not changed. References to other ancient works stay plain text, and so do Old Testament chapters that BDAG numbers differently from English Bibles, such as most Psalms.
 

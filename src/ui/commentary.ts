@@ -8,6 +8,7 @@ import { verseKey } from "../core/verses";
 import { footnoteAt, openFootnotePopup } from "./footnotePopup";
 import { openReader } from "./ReaderView";
 import { renderGroup } from "./verseSections";
+import { wantsNewTab } from "./newTab";
 
 /** Sections with more text than this start shortened. */
 const LONG = 1200;
@@ -64,7 +65,7 @@ function renderItem(plugin: CatenaPlugin, list: HTMLElement, bookId: string, s: 
   const open = foot.createEl("a", { text: "Open in book", cls: "catena-cm-open", attr: { href: "#" } });
   open.onclick = (e) => {
     e.preventDefault();
-    void openReader(plugin, bookId, { loc: s.start }).catch(console.error);
+    void openReader(plugin, bookId, { loc: s.start }, wantsNewTab(e)).catch(console.error);
   };
   void (async () => {
     try {

@@ -103,7 +103,7 @@ describe("renderCommentary", () => {
     await settle();
     expect(s.panel.querySelector(".catena-cm-text")!.textContent).toBe("Could not read this book's text.");
     s.panel.querySelector<HTMLElement>(".catena-cm-open")!.click();
-    expect(openReader).toHaveBeenCalledWith(s.plugin, "a", { loc: section.start });
+    expect(openReader).toHaveBeenCalledWith(s.plugin, "a", { loc: section.start }, false);
     err.mockRestore();
   });
 

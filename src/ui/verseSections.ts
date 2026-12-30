@@ -9,6 +9,7 @@ import type { StudyNote, Target } from "../core/types";
 import { openReader } from "./ReaderView";
 import { ordered } from "../core/order";
 import { DICTIONARIES, DICTIONARY_NAMES, type DictCite, type DictionaryId } from "../core/dictionary";
+import { wantsNewTab } from "./newTab";
 
 export type NoteItem = StudyNote & { bibleId: string; source: string };
 export type XrefItem = { target: Target; label: string };
@@ -160,7 +161,7 @@ export function renderCites(plugin: CatenaPlugin, panel: HTMLElement, data: Page
       const link = item.createEl("a", { text: ref.label, cls: "catena-sp-cite-label", attr: { href: "#" } });
       link.onclick = (e) => {
         e.preventDefault();
-        void openReader(plugin, bookId, { loc: ref.start }).catch(console.error);
+        void openReader(plugin, bookId, { loc: ref.start }, wantsNewTab(e)).catch(console.error);
       };
       if (isGuessed(ref)) item.createSpan({ text: " ?", cls: "catena-sp-guess", attr: { title: "Guessed reference (no explicit book name)" } });
       if (ref.snippet) item.createDiv({ cls: "catena-sp-snippet", text: ref.snippet });
@@ -192,7 +193,7 @@ export async function renderNotes(plugin: CatenaPlugin, panel: HTMLElement, data
     if (n.label) item.createDiv({ cls: "catena-sp-note-label", text: n.label });
     item.createDiv({ cls: "catena-sp-snippet", text: n.preview });
     const open = item.createEl("button", { text: "Open in study Bible", cls: "catena-sp-more" });
-    open.onclick = () => void openReader(plugin, n.bibleId, { loc: n.start }).catch(console.error);
+    open.onclick = (e) => void openReader(plugin, n.bibleId, { loc: n.start }, wantsNewTab(e)).catch(console.error);
   }
 }
 

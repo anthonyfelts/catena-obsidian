@@ -15,6 +15,7 @@ import { openEpub } from "./foliate";
 import { renderGreekLine } from "./greekLine";
 import { ReaderView } from "./ReaderView";
 import { pageData, renderCites, renderHighlights, renderNotes, renderXrefs } from "./verseSections";
+import { wantsNewTab } from "./newTab";
 
 export const VIEW_TYPE_VERSE_PANEL = "catena-verse-panel";
 
@@ -231,7 +232,7 @@ export class VersePanel extends ItemView {
       const go = row.createEl("a", { text: " · study page", cls: "catena-sp-xref", attr: { href: "#" } });
       go.onclick = (e) => {
         e.preventDefault(); // openStudyPage never creates notes from a click
-        void openStudyPage(this.app, t.book, t.chapter, t.verse).catch(console.error);
+        void openStudyPage(this.app, t.book, t.chapter, t.verse, "", wantsNewTab(e)).catch(console.error);
       };
     }
   }

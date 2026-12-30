@@ -44,4 +44,9 @@ it("openVerseLink follows the setting", async () => {
   await openVerseLink(plugin, "Romans 8:28");
   expect(openReader).toHaveBeenCalledWith(plugin, "bsb", { verse: "Romans 8:28" }, false);
   expect(openLinkText).toHaveBeenCalledTimes(1);
+  await openVerseLink(plugin, "Romans 8:28", true);
+  expect(openReader).toHaveBeenLastCalledWith(plugin, "bsb", { verse: "Romans 8:28" }, true);
+  plugin.settings.verseLinkTarget = "study-page";
+  await openVerseLink(plugin, "Romans 8:28", true);
+  expect(openLinkText).toHaveBeenLastCalledWith("Romans 8#^v28", "", true);
 });

@@ -82,7 +82,9 @@ describe("WordPanel", () => {
     const links = [...entry.querySelectorAll<HTMLElement>("a.catena-lex-ref")];
     expect(links.map((a) => [a.textContent, a.parentElement!.tagName])).toEqual([["Lk 6:20", "B"], ["7:22", "B"]]);
     links[1].click();
-    expect(openVerseLink).toHaveBeenLastCalledWith(expect.anything(), "Luke 7:22");
+    expect(openVerseLink).toHaveBeenLastCalledWith(expect.anything(), "Luke 7:22", false);
+    links[1].dispatchEvent(new MouseEvent("click", { metaKey: true, cancelable: true }));
+    expect(openVerseLink).toHaveBeenLastCalledWith(expect.anything(), "Luke 7:22", true);
   });
   it("shows Abbott-Smith open when it is the only lexicon; its verses are links", async () => {
     const { panel, el } = setup({ abbottSmith: true, bdag: false });
@@ -92,7 +94,7 @@ describe("WordPanel", () => {
     const links = el.querySelectorAll<HTMLElement>("a.catena-lex-ref");
     expect([...links].map((a) => a.textContent)).toEqual(["Luke 6:20"]);
     links[0].click();
-    expect(openVerseLink).toHaveBeenLastCalledWith(expect.anything(), "Luke 6:20");
+    expect(openVerseLink).toHaveBeenLastCalledWith(expect.anything(), "Luke 6:20", false);
   });
   it("shows header, BDAG, other uses and footer", async () => {
     const { panel, el } = setup();
@@ -133,7 +135,7 @@ describe("WordPanel", () => {
     expect(open[0].textContent).toContain("Matthew (1)");
     expect(open[0].textContent).toContain("Blessed are the poor");
     (open[0].querySelector("a.catena-wp-key") as HTMLElement).click();
-    expect(openVerseLink).toHaveBeenCalledWith(expect.anything(), "Matthew 5:3");
+    expect(openVerseLink).toHaveBeenCalledWith(expect.anything(), "Matthew 5:3", false);
   });
   it("back returns to the first word", async () => {
     const { panel, el } = setup();

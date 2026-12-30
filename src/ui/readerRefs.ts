@@ -9,6 +9,7 @@ import { verseKey } from "../core/verses";
 import { openVerseLink } from "./bibleNav";
 import type { ReaderView } from "./ReaderView";
 import { annotateSection, clearAnnotations, drawerFor, readAccent, stateOf, type CatenaAnnotation, type RefItem } from "./refAnnotations";
+import { wantsNewTab } from "./newTab";
 
 const HOVER_DELAY_MS = 250;
 
@@ -49,9 +50,9 @@ export class ChangeVerseModal extends Modal {
 }
 
 /** Open the study page for a ref's first verse; never creates a note. */
-export async function openRefTarget(plugin: CatenaPlugin, ref: Ref): Promise<void> {
+export async function openRefTarget(plugin: CatenaPlugin, ref: Ref, newTab = false): Promise<void> {
   const t = ref.target;
-  await openVerseLink(plugin, verseKey(t.book, t.chapter, t.verse));
+  await openVerseLink(plugin, verseKey(t.book, t.chapter, t.verse), newTab);
 }
 
 /** Text of the target verse(s) in the default translation. */
@@ -308,6 +309,7 @@ export function attachReaderRefs(plugin: CatenaPlugin, reader: ReaderView, opts:
   }
 
   // foliate fires show-annotation for a click on any annotation; open ours
+  let newTab = false; // show-annotation does not say which keys were held, so note it at the click
   const onShow = (e: Event) => {
     const { value, index } = (e as CustomEvent).detail as { value: string; index: number };
     const id = cfiToId.get(value);
@@ -316,9 +318,10 @@ export function attachReaderRefs(plugin: CatenaPlugin, reader: ReaderView, opts:
     const sel = doc?.getSelection();
     if (sel && !sel.isCollapsed) return;
     closePopover();
+    const inNewTab = newTab;
     void load().then((d) => {
       const item = d.byId.get(id);
-      if (item && item.state !== "removed") return openRefTarget(plugin, item.ref);
+      if (item && item.state !== "removed") return openRefTarget(plugin, item.ref, inNewTab);
     }).catch(console.error);
   };
   view.addEventListener("show-annotation", onShow);
@@ -327,6 +330,7 @@ export function attachReaderRefs(plugin: CatenaPlugin, reader: ReaderView, opts:
   const docs = new Map<number, Document>();
   const off = reader.onSectionLoad((index, doc) => {
     docs.set(index, doc);
+    doc.addEventListener("click", (e) => { newTab = wantsNewTab(e); }, true);
     wire(doc);
     const ready = (view.renderer?.getContents?.() ?? []).find((c) => c.index === index) as { overlayer?: unknown } | undefined;
     if (ready?.overlayer) void decorate(index, doc).catch(console.error);
