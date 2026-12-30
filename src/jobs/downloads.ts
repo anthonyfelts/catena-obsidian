@@ -6,7 +6,8 @@ import { orCancelled } from "./runner";
 export type Asset = { name: string; label: string; url: string; size: number; sha256: string };
 
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full";
-const STEPBIBLE = "https://raw.githubusercontent.com/STEPBible/STEPBible-Data/5de0a47f35f0fc13dfe1430d104e5db8a4285f9c/Translators%20Amalgamated%20OT%2BNT";
+const STEP_DATA = "https://raw.githubusercontent.com/STEPBible/STEPBible-Data/5de0a47f35f0fc13dfe1430d104e5db8a4285f9c";
+const STEPBIBLE = `${STEP_DATA}/Translators%20Amalgamated%20OT%2BNT`;
 const RELEASES = "https://github.com/anthonyfelts/catena-obsidian/releases/download";
 
 export const RUNTIME_FILES: Asset[] = [
@@ -22,6 +23,8 @@ export const GREEK_FILES: Asset[] = [
   { name: "tagnt-mat-jhn.txt", label: "Greek New Testament", url: `${STEPBIBLE}/TAGNT%20Mat-Jhn%20-%20Translators%20Amalgamated%20Greek%20NT%20-%20STEPBible.org%20CC-BY.txt`, size: 14188364, sha256: "d4c0c820fdf9f2b450c9f96ce6103d6875028affd2e44094d753f1329ca1fd85" },
   { name: "tagnt-act-rev.txt", label: "Greek New Testament", url: `${STEPBIBLE}/TAGNT%20Act-Rev%20-%20Translators%20Amalgamated%20Greek%20NT%20-%20STEPBible.org%20CC-BY.txt`, size: 15938967, sha256: "122040eeeaeba50d6abbf67b39cacaff687211bda69b080e5d53927c830d9968" },
 ];
+
+export const ABBOTT_SMITH: Asset = { name: "tbesg.txt", label: "Abbott-Smith lexicon", url: `${STEP_DATA}/Lexicons/TBESG%20-%20Translators%20Brief%20lexicon%20of%20Extended%20Strongs%20for%20Greek%20-%20STEPBible.org%20CC%20BY.txt`, size: 4736983, sha256: "734a5b64a1152f67604bf09d32f15c0ba537151961752fcf168087b41b4d93ea" };
 
 export interface DownloadFiles {
   exists(path: string): Promise<boolean>;

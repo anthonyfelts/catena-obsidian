@@ -7,11 +7,11 @@ from dataclasses import dataclass, field
 from html import escape, unescape
 from pathlib import Path
 
+import lxml.etree
 import lxml.html
 
-from .epub import file_sha256
 from .greek import bare, normalize, shard
-from .manifest import import_stamp, relative_path, write_json_atomic
+from .manifest import import_stamp, source_record, write_json_atomic
 
 _SPAN = {"c71": "catena-bdag-hw", "c72": "catena-bdag-pp", "c73": "catena-bdag-sense",
          "c27": "catena-bdag-greek"}
@@ -92,13 +92,14 @@ def split_entries(html: str) -> list[BdagEntry]:
     return _split(html)[0]
 
 
-def _tagnt_lemmas(vault: Path) -> dict[str, tuple[str, int]]:
+def tagnt_lemmas(vault: Path) -> dict[str, tuple[str, int, list[str]]]:
+    """Key -> (lemma, occurrences, Strong's numbers)."""
     import json
-    out: dict[str, tuple[str, int]] = {}
+    out: dict[str, tuple[str, int, list[str]]] = {}
     d = vault / "_system" / "greek" / "tagnt" / "lemmas"
     for f in sorted(d.glob("*.json")) if d.is_dir() else []:
         for k, e in json.loads(f.read_text(encoding="utf-8")).items():
-            out[k] = (e.get("lemma") or k, int(e.get("count", 0)))
+            out[k] = (e.get("lemma") or k, int(e.get("count", 0)), e.get("strongs") or [])
     return out
 
 
@@ -126,9 +127,14 @@ def _stub_target(group: list[dict]) -> str | None:
     return target or ""
 
 
-def import_lexicon(vault: Path, project_root: Path, source: Path) -> LexReport:
+def import_lexicon(vault: Path, project_root: Path, source: Path, no_original: bool = False) -> LexReport:
     vault, project_root, source = Path(vault), Path(project_root), Path(source)
-    entries, skipped = _split(source.read_text(encoding="utf-8"))
+    try:
+        entries, skipped = _split(source.read_text(encoding="utf-8"))
+    except (UnicodeDecodeError, lxml.etree.ParserError):
+        entries, skipped = [], 0
+    if not entries:
+        raise ValueError("this is not the BDAG HTML file Catena knows")
 
     groups: dict[str, list[dict]] = {}
     bare_map: dict[str, list[str]] = {}
@@ -144,7 +150,7 @@ def import_lexicon(vault: Path, project_root: Path, source: Path) -> LexReport:
     tagnt: dict[str, str] = {}
     matched = total = 0
     unmatched: list[tuple[str, int]] = []
-    for k, (lemma, n) in _tagnt_lemmas(vault).items():
+    for k, (lemma, n, _) in tagnt_lemmas(vault).items():
         total += n
         # TAGNT lemmas can list several forms ("ὅς, ἥ"): try the whole, then each form in order.
         forms = [normalize(f) for f in re.split(r"[,\s]+", lemma.strip())]
@@ -172,7 +178,7 @@ def import_lexicon(vault: Path, project_root: Path, source: Path) -> LexReport:
         write_json_atomic(base / "entries" / f"{name}.json", data)
     write_json_atomic(base / "index.json", {"bare": bare_map, "tagnt": tagnt})
     write_json_atomic(base / "manifest.json", {
-        "sources": [{"path": relative_path(source, project_root), "sha256": file_sha256(source)}],
+        "sources": [source_record(source, project_root, no_original)],
         "entries": len(entries),
         **import_stamp(),
     })

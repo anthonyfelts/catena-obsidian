@@ -13,11 +13,11 @@ export interface ImportIO extends VaultIO {
 
 const EPUB = /^_system\/epubs\/[^/]+\.epub$/;
 const SETTINGS = "_system/settings.json";
-const MANIFEST = /^_system\/(bibles|books|greek)\/[^/]+\/manifest\.json$/;
+const MANIFEST = /^_system\/(bibles|books|greek|lexicons)\/[^/]+\/manifest\.json$/;
 // not overrides.json: that holds the user's own corrections
-const DATA = /^_system\/(bibles\/[^/]+\/[^/]+|books\/[^/]+\/(refs|cites|sections|profile)|greek\/tagnt\/(chapters\/[^/]+|lemmas)\/[^/]+)\.json$/;
+const DATA = /^_system\/(bibles\/[^/]+\/[^/]+|books\/[^/]+\/(refs|cites|sections|profile)|greek\/tagnt\/(chapters\/[^/]+|lemmas)\/[^/]+|lexicons\/(bdag|abbott-smith)\/(index|entries\/[^/]+))\.json$/;
 const PAGE = /^(Bible\/[^/]+\/[^/]+ \d+|Books\/[^/]+)\.md$/;
-const DELETABLE = /^_system\/greek\/tagnt\/(chapters\/[^/]+|lemmas)\/[^/]+\.json$/;
+const DELETABLE = /^_system\/(greek\/tagnt\/(chapters\/[^/]+|lemmas)|lexicons\/(bdag|abbott-smith)\/entries)\/[^/]+\.json$/;
 const PARALLEL = 16;
 
 /** Lower ranks are written first. Settings come last, so a half-finished import never looks finished. */

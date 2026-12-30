@@ -1,6 +1,7 @@
 import { App, Platform, PluginSettingTab, Setting } from "obsidian";
 import type CatenaPlugin from "./main";
 import type { BookInfo } from "./core/types";
+import { LEXICON_NAMES, LEXICONS } from "./core/greek";
 import type { BookKind } from "./jobs/pending";
 import type { ImportMethod } from "./jobs/setup";
 import { parseFontSize } from "./core/fontSize";
@@ -95,7 +96,9 @@ export class CatenaSettingTab extends PluginSettingTab {
       void this.displayLibrary(library).catch(console.error).then(() => { if (library.isConnected) containerEl.scrollTop = scroll; });
     }
     this.displayReading(containerEl);
-    this.displayGreek(containerEl);
+    const greek = containerEl.createDiv();
+    this.displayGreek(greek);
+    if (desktop) void this.displayLexicons(greek).catch(console.error);
     this.displayStudyPages(containerEl);
     if (desktop) this.displayAdvanced(containerEl);
   }
@@ -237,6 +240,20 @@ export class CatenaSettingTab extends PluginSettingTab {
         }),
       );
     gloss.settingEl.toggle(s.showGreek);
+  }
+
+  private async displayLexicons(el: HTMLElement): Promise<void> {
+    const { store } = this.plugin;
+    if (!(await store.lemmaShard("alpha"))) return; // no Greek text: nothing to look up
+    const has = await Promise.all(LEXICONS.map(async (id) => !!(await store.lexiconIndex(id))));
+    const added = LEXICONS.filter((_, i) => has[i]);
+    const row = new Setting(el)
+      .setName("Lexicons")
+      .setDesc(added.length ? `${added.map((id) => LEXICON_NAMES[id]).join(" and ")}. Click a Greek word to read its entry.` : "Click a Greek word to read its entry. Abbott-Smith is free; BDAG needs your own file.");
+    const again = () => this.display();
+    for (const id of [...LEXICONS].reverse()) {
+      if (!added.includes(id)) row.addButton((b) => b.setButtonText(`Add ${LEXICON_NAMES[id]}`).onClick(() => this.plugin.addLexicon(id, again)));
+    }
   }
 
   private displayStudyPages(el: HTMLElement): void {

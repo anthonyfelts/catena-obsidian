@@ -21,6 +21,8 @@ import { OpenBookModal, OrphanedHighlightsModal, openInsertVerse } from "./ui/mo
 import { offerSetup, openSetup } from "./ui/SetupModal";
 import type { BiblePlan } from "./jobs/bibleJob";
 import { importMethod, type ImportMethod, installedUv, setImportMethod, setUvPath, uvPath } from "./jobs/setup";
+import type { LexiconId } from "./core/greek";
+import { openAddLexicon } from "./ui/LexiconModal";
 import { currentKind } from "./jobs/bookJob";
 import { parsePending, type PendingImport } from "./jobs/pending";
 import { openAddBook, openEditBook, openRemove } from "./ui/BookModals";
@@ -272,6 +274,10 @@ export default class CatenaPlugin extends Plugin {
   uvPath = (): string => uvPath(this.app);
   setUvPath = (path: string): void => setUvPath(this.app, path);
   installedUv = () => installedUv(this.app);
+
+  addLexicon(id: LexiconId, onDone?: () => void): void {
+    openAddLexicon(this, id, onDone);
+  }
 
   addBook(onDone?: () => void): void {
     openAddBook(this, onDone);

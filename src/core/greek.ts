@@ -1,9 +1,13 @@
-/** Greek data types, lookup normalization (mirrors Python `catena_tools.greek`) and BDAG lookup. */
+/** Greek data types, lookup normalization (mirrors Python `catena_tools.greek`) and lexicon lookup. */
 import type { Store } from "./store";
 
 export type GreekWord = { surface: string; translit: string; clean: string; lemma: string; strongs: string; morph: string; gloss: string };
 export type GreekChapter = Record<string, GreekWord[]>;
 export type LemmaInfo = { lemma: string; gloss: string; strongs: string[]; count: number; occ: [string, number][] };
+/** Folder names in `_system/lexicons`, in the order they are shown. */
+export const LEXICONS = ["bdag", "abbott-smith"] as const;
+export type LexiconId = (typeof LEXICONS)[number];
+export const LEXICON_NAMES: Record<LexiconId, string> = { bdag: "BDAG", "abbott-smith": "Abbott-Smith" };
 export type BdagEntry = { headword: string; html: string };
 export type BdagIndex = { bare: Record<string, string[]>; tagnt: Record<string, string> };
 
@@ -33,14 +37,14 @@ export function shard(key: string): string {
   return b ? SHARDS[[...b][0]] ?? "other" : "other";
 }
 
-/** Resolve a lemma to BDAG entries: tagnt map, then direct key, then a single bare match. */
-export async function lookupBdag(store: Store, lemma: string): Promise<{ entries: BdagEntry[]; candidates: string[] } | null> {
-  const index = await store.bdagIndex();
+/** Resolve a lemma to a lexicon's entries: tagnt map, then direct key, then a single bare match. */
+export async function lookupLexicon(store: Store, id: LexiconId, lemma: string): Promise<{ entries: BdagEntry[]; candidates: string[] } | null> {
+  const index = await store.lexiconIndex(id);
   if (!index) return null;
   const norm = normalize(lemma);
   const b = bare(lemma);
   const fetch = async (key: string): Promise<BdagEntry[]> => {
-    const entries = (await store.bdagShard(shard(key)))?.[key];
+    const entries = (await store.lexiconShard(id, shard(key)))?.[key];
     return entries && entries.length ? entries : [];
   };
   const mapped = index.tagnt[norm];

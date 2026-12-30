@@ -1,8 +1,8 @@
-/** Right-sidebar Word panel: parsing, BDAG entry and other NT uses of a clicked Greek word. */
+/** Right-sidebar Word panel: parsing, lexicon entries and other NT uses of a clicked Greek word. */
 import { ItemView, WorkspaceLeaf } from "obsidian";
 import type CatenaPlugin from "../main";
 import { BOOKS } from "../core/canon";
-import { bare, lookupBdag, normalize, shard } from "../core/greek";
+import { LEXICON_NAMES, LEXICONS, type LexiconId, lookupLexicon, normalize, shard } from "../core/greek";
 import type { BdagEntry, GreekWord, LemmaInfo } from "../core/greek";
 import { expandMorph } from "../core/morph";
 import { parseVerseKey } from "../core/verses";
@@ -16,6 +16,8 @@ export type WordRef = { key: string; index: number };
 
 const COMMON_WORD = 500;
 const FOOTER = "Greek data: STEP Bible (stepbible.org), CC BY 4.0";
+const ABBOTT_SMITH_CREDIT = "Abbott-Smith, edited by STEPBible.org at Tyndale House Cambridge, CC BY 4.0, adapted by Catena. ";
+const STEP_DATA = "https://STEPBible.github.io/STEPBible-Data";
 
 export class WordPanel extends ItemView {
   private word: WordRef | null = null;
@@ -79,7 +81,7 @@ export class WordPanel extends ItemView {
     const word = v && chapter ? chapter[String(v.verse)]?.[ref.index] : undefined;
     this.addBack(out);
     if (!word) {
-      out.createDiv({ cls: "catena-vp-none", text: "Greek data not imported — run import-greek-nt" });
+      out.createDiv({ cls: "catena-vp-none", text: "This vault has no Greek text yet. Add it in Settings → Catena, under Bibles." });
       return;
     }
 
@@ -94,9 +96,7 @@ export class WordPanel extends ItemView {
     }
     this.renderHeader(out, word, info);
 
-    const bdag = out.createDiv({ cls: "catena-vp-section" });
-    bdag.createDiv({ cls: "catena-vp-section-title", text: "BDAG" });
-    await this.renderBdag(bdag.createDiv({ cls: "catena-wp-bdag" }), word.lemma);
+    const abbottSmith = await this.renderLexicons(out, word.lemma);
 
     const uses = out.createDiv({ cls: "catena-vp-section" });
     if (infoError) {
@@ -112,7 +112,9 @@ export class WordPanel extends ItemView {
         uses.createDiv({ cls: "catena-vp-none", text: "Could not load other uses." });
       }
     }
-    out.createDiv({ cls: "catena-wp-footer", text: FOOTER });
+    const footer = out.createDiv({ cls: "catena-wp-footer" });
+    footer.createDiv({ text: FOOTER });
+    if (abbottSmith) footer.createDiv({ text: ABBOTT_SMITH_CREDIT }).createEl("a", { text: "Source", href: STEP_DATA, attr: { href: STEP_DATA } });
   }
 
   private addBack(out: HTMLElement): void {
@@ -133,38 +135,65 @@ export class WordPanel extends ItemView {
     if (w.gloss) h.createDiv({ cls: "catena-wp-context", text: `“${w.gloss}”` });
   }
 
-  private async renderBdag(body: HTMLElement, lemma: string): Promise<void> {
+  /** The first lexicon is open, others are folded below it. Returns whether Abbott-Smith is among them. */
+  private async renderLexicons(out: HTMLElement, lemma: string): Promise<boolean> {
+    const shown: LexiconId[] = [];
+    for (const id of LEXICONS) {
+      const section = document.createElement("div");
+      section.className = "catena-vp-section";
+      const title = { cls: "catena-vp-section-title", text: LEXICON_NAMES[id] };
+      const fold = shown.length ? section.createEl("details", { cls: "catena-wp-lexicon" }) : null;
+      if (fold) fold.createEl("summary", title);
+      else section.createDiv(title);
+      if (!(await this.renderLexicon(id, (fold ?? section).createDiv({ cls: "catena-wp-bdag" }), lemma))) continue;
+      out.appendChild(section);
+      shown.push(id);
+    }
+    if (!shown.length) {
+      const section = out.createDiv({ cls: "catena-vp-section" });
+      section.createDiv({ cls: "catena-vp-section-title", text: "Lexicon" });
+      section.createDiv({ cls: "catena-vp-none", text: "This vault has no lexicon yet. Add one in Settings → Catena, under Greek." });
+    }
+    return shown.includes("abbott-smith");
+  }
+
+  /** False when this lexicon is not in the vault. */
+  private async renderLexicon(id: LexiconId, body: HTMLElement, lemma: string): Promise<boolean> {
     try {
-      const res = await lookupBdag(this.plugin.store, lemma);
-      if (!res) return void body.createDiv({ cls: "catena-vp-none", text: "BDAG not imported — run import-lexicon" });
-      if (res.entries.length) return this.showEntries(body, res.entries);
-      body.createDiv({ cls: "catena-vp-none", text: "No exact BDAG entry" });
+      const res = await lookupLexicon(this.plugin.store, id, lemma);
+      if (!res) return false;
+      if (res.entries.length) {
+        this.showEntries(body, res.entries);
+        return true;
+      }
+      body.createDiv({ cls: "catena-vp-none", text: `No exact ${LEXICON_NAMES[id]} entry` });
       const list = body.createDiv({ cls: "catena-wp-candidates" });
       const view = body.createDiv({ cls: "catena-wp-bdag-view" });
       for (const cand of res.candidates) {
         const a = list.createEl("a", { cls: "catena-wp-candidate", text: cand, attr: { href: "#" } });
         a.onclick = (e) => {
           e.preventDefault();
-          void this.showCandidate(view, cand).catch(console.error);
+          void this.showCandidate(id, view, cand).catch(console.error);
         };
         list.appendText(" ");
       }
     } catch (e) {
-      console.error("Catena word panel (BDAG):", e);
+      console.error(`Catena word panel (${id}):`, e);
       body.empty();
-      body.createDiv({ cls: "catena-vp-none", text: "Could not load BDAG." });
+      body.createDiv({ cls: "catena-vp-none", text: `Could not load ${LEXICON_NAMES[id]}.` });
     }
+    return true;
   }
 
-  private async showCandidate(view: HTMLElement, cand: string): Promise<void> {
+  private async showCandidate(id: LexiconId, view: HTMLElement, cand: string): Promise<void> {
     view.empty();
     try {
-      const entries = (await this.plugin.store.bdagShard(shard(cand)))?.[cand] ?? [];
+      const entries = (await this.plugin.store.lexiconShard(id, shard(cand)))?.[cand] ?? [];
       if (entries.length) this.showEntries(view, entries);
       else view.createDiv({ cls: "catena-vp-none", text: "No entry" });
     } catch (e) {
-      console.error("Catena word panel (BDAG candidate):", e);
-      view.createDiv({ cls: "catena-vp-none", text: "Could not load BDAG." });
+      console.error(`Catena word panel (${id} candidate):`, e);
+      view.createDiv({ cls: "catena-vp-none", text: `Could not load ${LEXICON_NAMES[id]}.` });
     }
   }
 
@@ -172,7 +201,10 @@ export class WordPanel extends ItemView {
     for (const e of entries) {
       const box = body.createDiv({ cls: "catena-wp-bdag-entry" });
       if (!e.html.includes("catena-bdag-hw")) box.createDiv({ cls: "catena-wp-headword", text: e.headword });
-      buildBdagDom(e.html, box);
+      buildBdagDom(e.html, box, (key) => {
+        const p = parseVerseKey(key);
+        if (p) void openStudyPage(this.plugin.app, p.book, p.chapter, p.verse).catch(console.error);
+      });
     }
   }
 

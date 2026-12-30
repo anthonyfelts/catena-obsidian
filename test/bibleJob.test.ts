@@ -53,7 +53,7 @@ describe("runBibleJob", () => {
     const r = await t.go({ bible: { kind: "bsb" }, greek: true });
     expect(r).toMatchObject({ label: "BSB", created: 1, updated: 0, skipped: [] });
     expect(t.hooks.confirm).not.toHaveBeenCalled();
-    expect(t.inputs[0].commands.map((c) => c.argv[0])).toEqual(["import-bible", "import-greek-nt"]);
+    expect(t.inputs[0].commands.map((c) => c.argv[0])).toEqual(["import-bible", "import-greek-nt", "import-lexicon"]);
     expect(t.savePending.mock.calls).toEqual([[{ bible: "bsb", greek: true }], [null]]);
   });
 
@@ -125,6 +125,7 @@ describe("runBibleJob", () => {
     expect(t.inputs[0].commands[1]).toMatchObject({ optional: true });
     expect(t.inputs[0].files.get("vault/_system/greek/tagnt/lemmas/a.json")!.byteLength).toBe(0);
     expect(r.greekError).toBe("no Greek");
+    expect(t.inputs[0].commands).toHaveLength(2); // the lexicons don't depend on the Bible
   });
 
   it("remembers an interrupted write", async () => {

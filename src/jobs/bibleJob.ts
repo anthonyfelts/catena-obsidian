@@ -1,7 +1,7 @@
 /** Set up a vault or change its default Bible: gather files, run the importer, ask, write. */
 import type { Settings, VerseMap } from "../core/types";
 import { sha256Hex } from "../core/verify";
-import { BSB_EPUB, GREEK_FILES, RUNTIME_FILES, WHEELS, type Asset, type Downloads } from "./downloads";
+import { ABBOTT_SMITH, BSB_EPUB, GREEK_FILES, RUNTIME_FILES, WHEELS, type Asset, type Downloads } from "./downloads";
 import type { ImportIO, ImportWriter } from "./importWriter";
 import type { PendingImport } from "./pending";
 import { Cancelled, throwIfCancelled, type Command, type RunImporter, type Runtime } from "./runner";
@@ -36,7 +36,7 @@ export type Outcome = {
   updated: number;
   /** Study pages left alone because their markers are missing or damaged. */
   skipped: string[];
-  /** Set when the Greek could not be imported; the Bible was. */
+  /** Set when the Greek or its lexicon could not be imported; the Bible was. */
   greekError?: string;
 };
 export type Deps = {
@@ -49,6 +49,8 @@ export type Deps = {
   savePending(p: PendingImport | null): Promise<void>;
 };
 
+export const abbottSmithCommand = ["import-lexicon", `input/${ABBOTT_SMITH.name}`, "--lexicon", "abbott-smith", "--no-original"];
+
 const PARALLEL = 32;
 const SETTINGS = "_system/settings.json";
 const GREEK_MANIFEST = "_system/greek/tagnt/manifest.json";
@@ -56,7 +58,7 @@ const json = <T>(b: ArrayBuffer | Uint8Array | undefined): T | null => (b ? JSON
 
 /** What a plan has to download, before looking at what is already kept. */
 export function neededAssets(bible: BibleChoice["kind"], greek: boolean, builtIn: boolean): Asset[] {
-  return [...(builtIn ? [...RUNTIME_FILES, ...WHEELS] : []), ...(bible === "bsb" ? [BSB_EPUB] : []), ...(greek ? GREEK_FILES : [])];
+  return [...(builtIn ? [...RUNTIME_FILES, ...WHEELS] : []), ...(bible === "bsb" ? [BSB_EPUB] : []), ...(greek ? [...GREEK_FILES, ABBOTT_SMITH] : [])];
 }
 
 /** Verses `before` has text for and `after` does not, like "Mark 11:26". */
@@ -137,8 +139,10 @@ export async function runBibleJob(deps: Deps, plan: BiblePlan, hooks: Hooks): Pr
   const { io, writer, downloads, run } = deps;
   const files = await stageVault(io, hooks);
   const greek = !plan.addOnly && (plan.greek || files.has(`vault/${GREEK_MANIFEST}`)); // follows the default Bible's verse numbers
+  // a change of Bible leaves the lexicons alone: their entries don't depend on verse numbers
+  const lexicon = !plan.addOnly && plan.greek;
   const id = await inVault(io, plan.bible, files);
-  const got = await getAssets(downloads, neededAssets(id ? "imported" : plan.bible.kind, greek, deps.builtIn), hooks);
+  const got = await getAssets(downloads, neededAssets(id ? "imported" : plan.bible.kind, greek, deps.builtIn).filter((a) => a !== ABBOTT_SMITH || lexicon), hooks);
   const runtime = deps.builtIn ? runtimeOf(got) : undefined;
 
   const commands: Command[] = [];
@@ -154,6 +158,10 @@ export async function runBibleJob(deps: Deps, plan: BiblePlan, hooks: Hooks): Pr
   if (greek) {
     for (const a of GREEK_FILES) files.set(`input/${a.name}`, got.get(a.name)!);
     commands.push({ argv: ["import-greek-nt", ...GREEK_FILES.map((a) => `input/${a.name}`), "--no-original"], optional: true });
+  }
+  if (lexicon) {
+    files.set(`input/${ABBOTT_SMITH.name}`, got.get(ABBOTT_SMITH.name)!);
+    commands.push({ argv: abbottSmithCommand, optional: true });
   }
 
   // read what is needed later now: the staged files move to the worker
@@ -191,16 +199,16 @@ export async function runBibleJob(deps: Deps, plan: BiblePlan, hooks: Hooks): Pr
   await deps.savePending(null);
 
   const manifest = json<{ skipped?: string[] }>(written.get(`_system/bibles/${to}/manifest.json`));
-  const greekStep = result.steps.find((s) => s.argv[0] === "import-greek-nt");
+  const greekStep = result.steps.find((s) => s.code && ["import-greek-nt", "import-lexicon"].includes(s.argv[0]));
   return {
     label, created: w.created, updated: w.updated,
     skipped: [...new Set([...(manifest?.skipped ?? []), ...w.skipped])].sort(),
-    ...(greekStep?.code ? { greekError: greekStep.error ?? "unknown error" } : {}),
+    ...(greekStep ? { greekError: greekStep.error ?? "unknown error" } : {}),
   };
 }
 
 /** The plan that finishes an interrupted import, or null when its EPUB never reached the vault. */
-export async function resumePlan(io: ImportIO, p: Exclude<PendingImport, { book: string }>): Promise<BiblePlan | null> {
+export async function resumePlan(io: ImportIO, p: Exclude<PendingImport, { book: string } | { lexicon: string }>): Promise<BiblePlan | null> {
   const id = "bible" in p ? p.bible : p.translation;
   const rest = "bible" in p ? { greek: p.greek } : { greek: false, addOnly: true };
   if (await io.exists(`_system/epubs/${id}.epub`)) return { bible: { kind: "imported", id }, ...rest };

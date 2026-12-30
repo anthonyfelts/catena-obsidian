@@ -38,7 +38,7 @@ Run as `.venv/bin/python -m catena_tools <command>`; `<command> --help` lists th
 | `build-bsb <usfm.zip> <out.epub>` | Build the clean Berean Standard Bible EPUB (see below). |
 | `import-book <epub> --id <id> --title <title> [--bible-book <book>] [--kind commentary\|other]` | Import a commentary or other book EPUB (see *Naming books*). `--bible-book` says which Bible book a commentary covers (`none` for any other book) and replaces the saved answer; without it, the library folder decides. `--kind` says whether it is a commentary; `other` finds no verse sections. A Bible or a copy-protected EPUB is refused. |
 | `import-greek-nt <TAGNT files>... [--translation <id>]` | Import the TAGNT files as NA28 chapter and lemma data, following the verse numbers of the default Bible or the one given. |
-| `import-lexicon <html>` | Import the BDAG lexicon. Run `import-greek-nt` first: its lemmas are used for matching. |
+| `import-lexicon <file> [--lexicon bdag\|abbott-smith]` | Import the BDAG HTML file (default), or Abbott-Smith from STEPBible's TBESG file. Run `import-greek-nt` first: its lemmas are used for matching. |
 | `import-dictionary <pdf> --id <id> --title <title>` | Import the Anchor Bible Dictionary (see below). |
 | `verify` | Check that sources, EPUB copies and generated text are unmodified. |
 | `export-koreader <out-dir> [--translation nasb2020]` | Export the Bible text, canon, books and refs as Lua for the KOReader plugin. |

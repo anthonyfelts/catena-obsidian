@@ -202,6 +202,7 @@
 .catena-wp-code { color: var(--text-faint); font-family: var(--font-monospace); font-size: 0.85em; }
 .catena-wp-strongs, .catena-wp-context { color: var(--text-muted); }
 .catena-wp-headword { font-weight: var(--font-bold); }
+.catena-wp-lexicon > summary { cursor: pointer; }
 .catena-wp-bdag-entry { margin: 6px 0; }
 .catena-bdag-hw { font-weight: var(--font-bold); }
 .catena-bdag-pp { color: var(--text-muted); }

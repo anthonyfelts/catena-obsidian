@@ -3,6 +3,8 @@ import { type App, Modal, Notice } from "obsidian";
 import type CatenaPlugin from "../main";
 import { type BiblePlan, type Change, type JobHooks, type Outcome, resumePlan, runBibleJob } from "../jobs/bibleJob";
 import { type BookOutcome, type BookPlan, IsBible, runBookJob } from "../jobs/bookJob";
+import { LEXICON_NAMES } from "../core/greek";
+import { type LexiconOutcome, type LexiconPlan, runLexiconJob } from "../jobs/lexiconJob";
 import { Cancelled } from "../jobs/runner";
 import { LocalPythonError } from "../jobs/localPython";
 import { jobDeps, setImportMethod } from "../jobs/setup";
@@ -131,7 +133,8 @@ export abstract class JobModal extends Modal {
   protected showError(error: Error, again: () => void, hint?: string): void {
     const el = this.fresh("That didn't work");
     const { message } = error;
-    const retry = () => void (pending ? this.resume() : again());
+    // a lexicon starts over: its file is still here, but not in the vault
+    const retry = () => void (pending && !("lexicon" in pending) ? this.resume() : again());
     const pending = this.plugin.pendingImport;
     el.createEl("p", { cls: "mod-warning", text: message.charAt(0).toUpperCase() + message.slice(1) });
     const local = error instanceof LocalPythonError;
@@ -150,6 +153,8 @@ export abstract class JobModal extends Modal {
     const p = this.plugin.pendingImport;
     if (p && "book" in p) {
       if (await this.plugin.io.exists(`_system/epubs/${p.book}.epub`)) return this.startBook({ id: p.book, name: p.name, kind: p.kind });
+    } else if (p && "lexicon" in p) {
+      if (p.lexicon === "abbott-smith") return this.startLexicon({ id: p.lexicon });
     } else if (p) {
       const plan = await resumePlan(this.plugin.io, p);
       if (plan) return this.startBible(plan, true);
@@ -221,6 +226,23 @@ export abstract class JobModal extends Modal {
     const el = this.fresh("Translation added");
     el.createEl("p", { text: `The ${o.label} is now in Compare and Go to verse. Your default Bible is unchanged; you can change it in Settings.` });
     this.buttons([{ text: "Close", cta: true, run: () => this.close() }]);
+  }
+
+  // ---- lexicons -----------------------------------------------------------------------------
+
+  protected startLexicon(plan: LexiconPlan): Promise<void> {
+    const name = LEXICON_NAMES[plan.id];
+    return this.runJob<LexiconOutcome>(
+      `Adding ${name}`,
+      (hooks) => runLexiconJob(jobDeps(this.plugin), plan, hooks),
+      (o) => {
+        const el = this.fresh(`${name} added`);
+        el.createEl("p", { text: `${plural(o.entries, "entry").replace("entrys", "entries")}. Click a Greek word under Compare or in the verse panel to read its entry.` });
+        this.buttons([{ text: "Close", cta: true, run: () => this.close() }]);
+      },
+      () => `Catena: ${name} is ready.`,
+      (e) => this.showError(e, () => void this.startLexicon(plan)),
+    );
   }
 
   // ---- books --------------------------------------------------------------------------------

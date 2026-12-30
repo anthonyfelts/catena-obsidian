@@ -22,7 +22,7 @@ Updating changes only the plugin. Your notes, highlights and imported books stay
 
 ## Set up Catena
 
-In a new vault, *Set up Catena* opens by itself (also a command, and in Settings; computers only). Choose the free Berean Standard Bible or your own EPUB (NASB 2020, ESV 2007 or NKJV Study Bible, without copy protection), and whether to add the Greek New Testament. It creates a study page for every chapter, and replaces Obsidian's own `Welcome.md` with a short guide to Catena if you haven't changed it. No Python or terminal is needed: the importer runs inside Obsidian.
+In a new vault, *Set up Catena* opens by itself (also a command, and in Settings; computers only). Choose the free Berean Standard Bible or your own EPUB (NASB 2020, ESV 2007 or NKJV Study Bible, without copy protection), and whether to add the Greek New Testament with the Abbott-Smith lexicon. It creates a study page for every chapter, and replaces Obsidian's own `Welcome.md` with a short guide to Catena if you haven't changed it. No Python or terminal is needed: the importer runs inside Obsidian.
 
 *Default Bible* in Settings changes the text on the study pages and the Bible that opens for verse links. It first says how many pages will change and which verses the new Bible lacks. Everything outside the generated text, and every highlight, stays as it is. If Obsidian closes while pages are being written, the next start offers to finish.
 
@@ -34,6 +34,15 @@ The first import downloads what it needs (Python runtime, BSB, Greek) into the p
 - *Python on this computer* is faster. It needs [uv](https://docs.astral.sh/uv/getting-started/installation/), which downloads its own Python the first time. Catena looks for uv in the usual places; otherwise enter its path in Settings. If uv fails, the error offers *Use built in instead*.
 
 Both give the same files. The choice is saved for this computer, not in the vault.
+
+### Greek lexicons
+
+Clicking a Greek word opens its lexicon entry in the Word panel. With the Greek New Testament in the vault, Settings > *Lexicons* offers what is missing:
+
+- *Add Abbott-Smith*: G. Abbott-Smith's *Manual Greek Lexicon of the New Testament* (1922) as edited by [STEPBible](https://STEPBible.github.io/STEPBible-Data) (CC BY 4.0), downloaded from there. Setup adds it with the Greek. A verse reference opens its study page.
+- *Add BDAG*: from your own licensed copy as one HTML file in the layout Catena knows; PDF and EPUB files can't be read. It is never uploaded.
+
+With both, BDAG is shown first and Abbott-Smith is folded below it.
 
 ### Add, edit and remove books
 
@@ -91,7 +100,7 @@ Off by default: turn on *Import from Kindle* in Settings (computers only). The c
 
 ## Greek
 
-Import the NA28 Greek text (lemmas, morphology) with `cd tools && .venv/bin/python -m catena_tools import-greek-nt <TAGNT files>…` (flags: `--translation nasb2020`, `--vault`; `--vault` defaults to the saved one). Then add BDAG with `cd tools && .venv/bin/python -m catena_tools import-lexicon <bdag.html>` (from your own licensed copy; never bundled). Run import-greek-nt first: import-lexicon uses its lemmas for matching. Clicking a word in the NA28 line (Compare, verse panel) opens the Word panel: parsing, BDAG entry and other New Testament uses. The command *Catena: Open Word panel* opens it directly. A short English gloss (TAGNT, in Greek word order) is stacked under every word of the NA28 line; *English under each word* in Settings turns it off.
+Import the NA28 Greek text (lemmas, morphology) with `cd tools && .venv/bin/python -m catena_tools import-greek-nt <TAGNT files>…` (flags: `--translation nasb2020`, `--vault`; `--vault` defaults to the saved one). Then add BDAG with `cd tools && .venv/bin/python -m catena_tools import-lexicon <bdag.html>` (from your own licensed copy; never bundled), or Abbott-Smith with `import-lexicon <TBESG file> --lexicon abbott-smith`. Run import-greek-nt first: import-lexicon uses its lemmas for matching. Clicking a word in the NA28 line (Compare, verse panel) opens the Word panel: parsing, lexicon entries and other New Testament uses. The command *Catena: Open Word panel* opens it directly. A short English gloss (TAGNT, in Greek word order) is stacked under every word of the NA28 line; *English under each word* in Settings turns it off.
 
 Greek data: STEP Bible (stepbible.org), CC BY 4.0.
 

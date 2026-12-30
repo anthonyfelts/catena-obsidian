@@ -33,7 +33,7 @@ const w = (surface: string, lemma: string, morph = "N-NSM") => ({ surface, trans
 const CHAPTER = { "3": [w("Μακάριοι", "μακάριος", "A-NPM"), w("οἱ", "ὁ", "T-NPM"), w("πτωχοὶ", "πτωχός", "A-NPM")] };
 const lem = (lemma: string, count: number, occ: [string, number][]) => ({ lemma, gloss: "poor, lowly", strongs: ["G4434"], count, occ });
 
-function setup(over: { chapter?: unknown; bdag?: boolean; count?: number } = {}) {
+function setup(over: { chapter?: unknown; bdag?: boolean; abbottSmith?: boolean; count?: number } = {}) {
   const key = normalize("πτωχός"), key2 = normalize("μακάριος");
   const lemmas: Record<string, unknown> = {
     [key]: lem("πτωχός", over.count ?? 3, [["Matthew 5:3", 2], ["Luke 6:20", 0], ["Luke 7:22", 0]]),
@@ -43,8 +43,8 @@ function setup(over: { chapter?: unknown; bdag?: boolean; count?: number } = {})
   const store = {
     greekChapter: async (b: string, c: number) => (over.chapter !== undefined ? over.chapter : b === "Matthew" && c === 5 ? CHAPTER : b === "Luke" ? { "20": [w("x", "πτωχός")], "22": [w("y", "z"), w("q", "πτωχός")] } : null),
     lemmaShard: async () => lemmas,
-    bdagIndex: async () => (over.bdag === false ? null : { bare: { μακαριοσ: [normalize("μακάριος")], πτωχοσ: [normalize("πτωχός")] }, tagnt: {} }),
-    bdagShard: async () => bdag,
+    lexiconIndex: async (id: string) => (id === "abbott-smith" ? (over.abbottSmith ? { bare: {}, tagnt: {} } : null) : over.bdag === false ? null : { bare: { μακαριοσ: [normalize("μακάριος")], πτωχοσ: [normalize("πτωχός")] }, tagnt: {} }),
+    lexiconShard: async (id: string) => (id === "bdag" ? bdag : { [normalize("πτωχός")]: [{ headword: "πτωχός", html: 'ASBODY <a class="catena-lex-ref" data-key="Luke 6:20">Luke 6:20</a> <a class="catena-lex-ref" data-key="nonsense">x</a>' }] }),
     translations: async () => [{ id: "nasb", label: "NASB" }],
     verse: async () => ({ text: "Blessed are the poor", start: {}, end: {}, heading: null }),
   };
@@ -55,6 +55,26 @@ function setup(over: { chapter?: unknown; bdag?: boolean; count?: number } = {})
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 describe("WordPanel", () => {
+  it("shows BDAG first with Abbott-Smith folded below it, and credits STEPBible", async () => {
+    const { panel, el } = setup({ abbottSmith: true });
+    await panel.setWord({ key: "Matthew 5:3", index: 2 });
+    const fold = el.querySelector("details.catena-wp-lexicon") as HTMLDetailsElement;
+    expect(fold.open).toBe(false);
+    expect(fold.querySelector("summary")?.textContent).toBe("Abbott-Smith");
+    expect(fold.textContent).toContain("ASBODY");
+    expect(el.textContent!.indexOf("BDAGBODY")).toBeLessThan(el.textContent!.indexOf("ASBODY"));
+    expect(el.textContent).toContain("edited by STEPBible.org");
+  });
+  it("shows Abbott-Smith open when it is the only lexicon; its verses open the study page", async () => {
+    const { panel, el } = setup({ abbottSmith: true, bdag: false });
+    await panel.setWord({ key: "Matthew 5:3", index: 2 });
+    expect(el.querySelector("details.catena-wp-lexicon")).toBeNull();
+    expect(el.textContent).not.toContain("BDAG");
+    const links = el.querySelectorAll<HTMLElement>("a.catena-lex-ref");
+    expect([...links].map((a) => a.textContent)).toEqual(["Luke 6:20"]);
+    links[0].click();
+    expect(openStudyPage).toHaveBeenLastCalledWith(expect.anything(), "Luke", 6, 20);
+  });
   it("shows header, BDAG, other uses and footer", async () => {
     const { panel, el } = setup();
     await panel.setWord({ key: "Matthew 5:3", index: 2 });
@@ -71,9 +91,9 @@ describe("WordPanel", () => {
     const { panel, el } = setup();
     await panel.setWord({ key: "Matthew 5:3", index: 0 });
     // μακάριος is in bare index, so give a lemma that has candidates but no entries
-    const idx = await (panel as any).plugin.store.bdagIndex();
+    const idx = await (panel as any).plugin.store.lexiconIndex("bdag");
     idx.bare = { πτωχοσ: [normalize("πτωχός")], μακαριοσ: ["μακαριοσ-x", "μακαριοσ-y"] };
-    (panel as any).plugin.store.bdagIndex = async () => idx;
+    (panel as any).plugin.store.lexiconIndex = async (id: string) => (id === "bdag" ? idx : null);
     await panel.setWord({ key: "Matthew 5:3", index: 0 });
     expect(el.textContent).toContain("No exact BDAG entry");
     const links = [...el.querySelectorAll("a.catena-wp-candidate")];
@@ -111,7 +131,7 @@ describe("WordPanel", () => {
     const { panel, el } = setup();
     await panel.setWord({ key: "Matthew 5:3", index: 2 });
     await panel.setWord({ key: "Matthew 5:3", index: 99 });
-    expect(el.textContent).toContain("Greek data not imported");
+    expect(el.textContent).toContain("no Greek text yet");
     (el.querySelector(".catena-wp-back") as HTMLElement).click();
     await flush();
     expect(el.querySelector(".catena-wp-header")?.textContent).toContain("πτωχός");
@@ -136,12 +156,12 @@ describe("WordPanel", () => {
   it("reports missing Greek data", async () => {
     const { panel, el } = setup({ chapter: null });
     await panel.setWord({ key: "Matthew 5:3", index: 2 });
-    expect(el.textContent).toContain("Greek data not imported — run import-greek-nt");
+    expect(el.textContent).toContain("This vault has no Greek text yet");
   });
   it("reports missing BDAG without blanking other sections", async () => {
     const { panel, el } = setup({ bdag: false });
     await panel.setWord({ key: "Matthew 5:3", index: 2 });
-    expect(el.textContent).toContain("BDAG not imported — run import-lexicon");
+    expect(el.textContent).toContain("This vault has no lexicon yet");
     expect(el.textContent).toContain("Other uses (3)");
   });
 });

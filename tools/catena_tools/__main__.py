@@ -136,13 +136,15 @@ def _import_greek_nt(args) -> int:
 
 
 def _import_lexicon(args) -> int:
+    from .abbott_smith import import_abbott_smith
     from .bdag import import_lexicon
 
     vault, root = _roots(args)
     if not (vault / "_system" / "greek" / "tagnt" / "lemmas").is_dir():
         print("warning: run import-greek-nt first for lemma matching")
     try:
-        rep = import_lexicon(vault, root, Path(args.html))
+        run = import_abbott_smith if args.lexicon == "abbott-smith" else import_lexicon
+        rep = run(vault, root, Path(args.file), no_original=args.no_original)
     except (OSError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -286,8 +288,11 @@ def main(argv=None) -> int:
                     help="the files are temporary: record only their names and hashes")
     gk.add_argument("--translation", help="whose verse numbers to follow (default: the default Bible)")
     gk.add_argument("--vault")
-    lx = sub.add_parser("import-lexicon", help="import the BDAG lexicon HTML")
-    lx.add_argument("html")
+    lx = sub.add_parser("import-lexicon", help="import a Greek lexicon: BDAG or Abbott-Smith")
+    lx.add_argument("file", help="your BDAG HTML file, or STEPBible's TBESG text file")
+    lx.add_argument("--lexicon", choices=["bdag", "abbott-smith"], default="bdag")
+    lx.add_argument("--no-original", action="store_true",
+                    help="the file is temporary: record only its name and hash")
     lx.add_argument("--vault")
     dc = sub.add_parser("import-dictionary", help="import the Anchor Bible Dictionary PDF")
     dc.add_argument("pdf")

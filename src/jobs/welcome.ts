@@ -38,7 +38,7 @@ Under each verse on a study page, and in the verse panel:
 - **Highlights**: what you marked
 - **Cited in**: where your books mention the verse
 - **Study notes** and **Cross-references**: from Bibles that have them
-- **Compare**: the verse in your other translations, and in Greek if you added the Greek New Testament
+- **Compare**: the verse in your other translations, and in Greek if you added the Greek New Testament. Click a Greek word to read its lexicon entry.
 
 The verse panel also has **Commentary**: what your commentaries say about the verse.
 

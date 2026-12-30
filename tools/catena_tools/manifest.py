@@ -53,6 +53,14 @@ def original(vault: Path, project_root: Path, epub_path: Path, copy_rel: str, ma
     return {"source": relative_path(epub_path, project_root), "source_sha256": sha256}
 
 
+def source_record(path: Path, project_root: Path, no_original: bool) -> dict:
+    """A `sources` item. Without a lasting original, only its name and hash are recorded."""
+    from .epub import file_sha256
+
+    where = {"name": Path(path).name} if no_original else {"path": relative_path(path, project_root)}
+    return {**where, "sha256": file_sha256(path)}
+
+
 def import_stamp() -> dict:
     """When and by which version something was imported, so a later version can tell what to import again."""
     return {"imported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "importer": __version__}

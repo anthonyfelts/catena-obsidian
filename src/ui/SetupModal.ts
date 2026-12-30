@@ -64,8 +64,8 @@ export class SetupModal extends JobModal {
     const greek = greekRow.createEl("input", { type: "checkbox" });
     greek.checked = this.greek;
     const greekText = greekRow.createDiv();
-    greekText.createDiv({ text: "Greek New Testament" });
-    greekText.createDiv({ cls: "setting-item-description", text: "Free, from STEP Bible (stepbible.org), CC BY 4.0." });
+    greekText.createDiv({ text: "Greek New Testament and lexicon" });
+    greekText.createDiv({ cls: "setting-item-description", text: "Click a Greek word to read its entry in Abbott-Smith's lexicon. Free, from STEP Bible (stepbible.org), CC BY 4.0. You can add your own BDAG later, in Settings." });
     greek.onchange = () => { this.greek = greek.checked; void update(); };
 
     el.createEl("h4", { text: "Import method" });
@@ -122,7 +122,7 @@ export class SetupModal extends JobModal {
 
   protected async resume(): Promise<void> {
     const p = this.plugin.pendingImport;
-    if (p && "book" in p) return super.resume();
+    if (p && ("book" in p || "lexicon" in p)) return super.resume();
     const plan = p && (await resumePlan(this.plugin.io, p));
     if (plan) return this.startBible(plan, true);
     this.choice = "epub";

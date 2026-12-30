@@ -158,3 +158,9 @@
 - A new vault shows only *Set up Catena* above *Reading*. After setup: *Bibles*, *Books*, *Reading*, *Greek*, *Study pages*, *Advanced*.
 - *Manage* unfolds the books, each with its kind. *Remove* one → the list stays open at the same place.
 - Turn *Show the Greek line* off → *English under each word* disappears; on → it returns with its old value.
+
+## Lexicons
+
+- New vault, set up with Greek → clicking a Greek word shows its Abbott-Smith entry, open, with STEPBible's credit at the bottom. A verse in it opens the study page.
+- Settings → *Add BDAG* → a wrong HTML file is refused and nothing changes; the right one is added. Then BDAG comes first and Abbott-Smith is folded below it.
+- A vault with BDAG only → *Add Abbott-Smith* → BDAG is unchanged.

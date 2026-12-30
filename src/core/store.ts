@@ -2,7 +2,7 @@ import type {
   BookInfo, CitesFile, OverridesFile, RefsFile, Settings, StudyNote, StudyNotesFile,
   VerseEntry, VerseMap, XrefsFile,
 } from "./types";
-import type { BdagEntry, BdagIndex, GreekChapter, LemmaInfo } from "./greek";
+import type { BdagEntry, BdagIndex, GreekChapter, LemmaInfo, LexiconId } from "./greek";
 import type { DictArticle, DictCite, DictIndex } from "./dictionary";
 import type { SectionsFile } from "./commentary";
 import { FM_RE, KINDLE_RE, NOTES_RE } from "./noteStructure";
@@ -196,12 +196,12 @@ export class Store {
     return this.jsonOrNull<Record<string, LemmaInfo>>(`_system/greek/tagnt/lemmas/${shard}.json`);
   }
 
-  bdagIndex(): Promise<BdagIndex | null> {
-    return this.jsonOrNull<BdagIndex>("_system/lexicons/bdag/index.json");
+  lexiconIndex(id: LexiconId): Promise<BdagIndex | null> {
+    return this.jsonOrNull<BdagIndex>(`_system/lexicons/${id}/index.json`);
   }
 
-  bdagShard(shard: string): Promise<Record<string, BdagEntry[]> | null> {
-    return this.jsonOrNull<Record<string, BdagEntry[]>>(`_system/lexicons/bdag/entries/${shard}.json`);
+  lexiconShard(id: LexiconId, shard: string): Promise<Record<string, BdagEntry[]> | null> {
+    return this.jsonOrNull<Record<string, BdagEntry[]>>(`_system/lexicons/${id}/entries/${shard}.json`);
   }
 
   dictIndex(): Promise<DictIndex | null> {

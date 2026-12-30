@@ -115,3 +115,4 @@ These are not part of this repository's code. Catena downloads them from the add
 - **pypdf** (BSD 3-Clause), only through uv: https://github.com/py-pdf/pypdf
 - **Berean Standard Bible**, public domain: https://berean.bible
 - **Greek New Testament (TAGNT)** by STEP Bible, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): https://www.stepbible.org. Catena converts it to its own file format.
+- **Abbott-Smith's Manual Greek Lexicon of the New Testament** (1922) as edited by STEPBible.org at Tyndale House Cambridge (TBESG), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): https://STEPBible.github.io/STEPBible-Data. Catena converts it to its own file format, keeps the entries for New Testament words, and adapts their layout and verse references.
