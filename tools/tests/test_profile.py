@@ -2,7 +2,7 @@ import pytest
 from lxml.cssselect import CSSSelector
 
 from catena_tools.epub import Epub
-from catena_tools.profile import (BIBLE_PROFILES, BibleProfile, EPUB_NS, ESV2007, NASB2020, NKJV,
+from catena_tools.profile import (BIBLE_PROFILES, BibleProfile, EPUB_NS, ESV2007, BSB, NASB2020, NKJV,
                                   BookProfile, guess_book_profile, load_or_guess)
 
 
@@ -66,12 +66,12 @@ def test_json_keys():
 
 
 def test_bible_profiles():
-    assert set(BIBLE_PROFILES) == {"nasb2020", "esv2007", "nkjv"}
+    assert set(BIBLE_PROFILES) == {"nasb2020", "esv2007", "nkjv", "bsb"}
     assert NKJV.strategy == "verse-id" and NASB2020.strategy == "heading"
     assert ESV2007.chapter_heading is None
 
 
-@pytest.mark.parametrize("p", [NASB2020, ESV2007, NKJV])
+@pytest.mark.parametrize("p", [NASB2020, ESV2007, NKJV, BSB])
 def test_selectors_compile(p):
     sels = [p.section_heading, *p.verse_markers, *p.skip]
     if p.chapter_heading:

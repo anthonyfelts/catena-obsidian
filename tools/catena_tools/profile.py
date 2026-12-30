@@ -107,4 +107,7 @@ ESV2007 = BibleProfile("esv2007", "ESV 2007", "verse-id", None, "h2.ahead-title"
 NKJV = BibleProfile("nkjv", "NKJV", "verse-id", None, "p.ahaft, p.ah",
                     ["span.ver"], ["a.fnref", "a.enref", "span.idx", "p.bhaft", "p.bh",
                                    "p.ch", "p.chaft", "p.cs", "p.dt", "p.dtsub"])
-BIBLE_PROFILES = {p.id: p for p in (NASB2020, ESV2007, NKJV)}
+# The EPUB made by build_bsb.py. h1/h3 need no selector: heading tags are never verse text.
+BSB = BibleProfile("bsb", "BSB", "verse-id", None, "h2.section", ["sup.v"],
+                   ["a.note", "p.parallel", "p.division", "p.psalm-title", "p.acrostic"])
+BIBLE_PROFILES = {p.id: p for p in (NASB2020, ESV2007, NKJV, BSB)}

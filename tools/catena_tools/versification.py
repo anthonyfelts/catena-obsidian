@@ -30,6 +30,7 @@ RENUMBER: dict[str, dict[tuple[str, int, int], tuple[str, int, int]]] = {
     "nasb2020": {},
     "esv2007": {},
     "nkjv": {},
+    "bsb": {},
 }
 
 

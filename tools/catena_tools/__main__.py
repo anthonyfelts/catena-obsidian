@@ -131,6 +131,19 @@ def _import_dictionary(args) -> int:
     return 0
 
 
+def _build_bsb(args) -> int:
+    from .build_bsb import build_bsb
+
+    try:
+        counts = build_bsb(Path(args.usfm), Path(args.out))
+    except (OSError, ValueError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    for k, v in counts.items():
+        print(f"{k}: {v}")
+    return 0
+
+
 def _verify(args) -> int:
     from .verify import Counts, verify
 
@@ -228,6 +241,9 @@ def main(argv=None) -> int:
     ef = sub.add_parser("export-fingerprint-fixture",
                         help="write a synthetic EPUB and its content fingerprint for the Obsidian plugin")
     ef.add_argument("out_dir")
+    bb = sub.add_parser("build-bsb", help="build a clean BSB EPUB from the publisher's USFM zip")
+    bb.add_argument("usfm")
+    bb.add_argument("out")
     args = parser.parse_args(argv)
     if args.command == "import-bible":
         return _import_bible(args)
@@ -239,6 +255,8 @@ def main(argv=None) -> int:
         return _import_lexicon(args)
     if args.command == "import-dictionary":
         return _import_dictionary(args)
+    if args.command == "build-bsb":
+        return _build_bsb(args)
     if args.command == "export-canon":
         return _export_canon(args)
     if args.command == "export-koreader":
