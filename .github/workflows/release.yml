@@ -3,7 +3,7 @@
 name: Release
 on:
   push:
-    tags: ["[0-9]+.[0-9]+.[0-9]+"] # not bsb-1
+    tags: ["[0-9]+.[0-9]+.[0-9]+"] # not berean-bible
 
 permissions:
   contents: read

@@ -11,6 +11,10 @@ const make = (fetch: Fetch, init: Record<string, string> = {}) => {
 };
 const ok = (s: string): Fetch => vi.fn(async () => ({ status: 200, body: bytes(s) }));
 
+it("the Bible release's name has no number: BRAT would read it as a plugin version", () => {
+  expect(/\/releases\/download\/([^/]+)\/bsb\.epub$/.exec(BSB_EPUB.url)?.[1]).toMatch(/^[a-z-]+$/);
+});
+
 describe("Downloads", () => {
   it("fetches once, keeps the file, and then works offline", async () => {
     const f = ok("good");

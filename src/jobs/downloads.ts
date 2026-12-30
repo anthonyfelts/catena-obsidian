@@ -17,7 +17,7 @@ export const WHEELS: Asset[] = [
   { name: "lxml-6.1.3-cp314-cp314-pyemscripten_2026_0_wasm32.whl", label: "Python", url: `${PYODIDE}/lxml-6.1.3-cp314-cp314-pyemscripten_2026_0_wasm32.whl`, size: 2145850, sha256: "6a0b98f57a538cb6af4868c3499efec2bb52f7ed59fed94b7fbf195d6e40281f" },
   { name: "cssselect-1.6.0-py3-none-any.whl", label: "Python", url: "https://files.pythonhosted.org/packages/08/ae/f24b3aac56ba91a29c9d3a31c07a9ad4e9eb500e5d212742bb6d348edaef/cssselect-1.6.0-py3-none-any.whl", size: 22244, sha256: "6df6eab9b264c0f2092a6e386b33610e1684a25e27925ecebe25e3d97cbf3525" },
 ];
-export const BSB_EPUB: Asset = { name: "bsb.epub", label: "Berean Standard Bible", url: `${RELEASES}/bsb-1/bsb.epub`, size: 3131444, sha256: "c9d6097b9122af0b3e28f1d7d600b42d6dbcda1eef6392a6a7b7cfc68c4c1d32" };
+export const BSB_EPUB: Asset = { name: "bsb.epub", label: "Berean Standard Bible", url: `${RELEASES}/berean-bible/bsb.epub`, size: 3131444, sha256: "c9d6097b9122af0b3e28f1d7d600b42d6dbcda1eef6392a6a7b7cfc68c4c1d32" };
 export const GREEK_FILES: Asset[] = [
   { name: "tagnt-mat-jhn.txt", label: "Greek New Testament", url: `${STEPBIBLE}/TAGNT%20Mat-Jhn%20-%20Translators%20Amalgamated%20Greek%20NT%20-%20STEPBible.org%20CC-BY.txt`, size: 14188364, sha256: "d4c0c820fdf9f2b450c9f96ce6103d6875028affd2e44094d753f1329ca1fd85" },
   { name: "tagnt-act-rev.txt", label: "Greek New Testament", url: `${STEPBIBLE}/TAGNT%20Act-Rev%20-%20Translators%20Amalgamated%20Greek%20NT%20-%20STEPBible.org%20CC-BY.txt`, size: 15938967, sha256: "122040eeeaeba50d6abbf67b39cacaff687211bda69b080e5d53927c830d9968" },

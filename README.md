@@ -16,7 +16,7 @@ Catena needs Obsidian 1.9 or newer. Importing Bibles and books needs a computer;
 
 BRAT also updates Catena: use its command to check for updates, or let it check when Obsidian starts.
 
-**By hand:** download `main.js`, `manifest.json` and `styles.css` from the newest plugin version under [Releases](https://github.com/anthonyfelts/catena-obsidian/releases) (not `bsb-1`, which is only the Bible file). Put them in `.obsidian/plugins/catena/` in your vault, restart Obsidian and enable Catena. Do the same to update.
+**By hand:** download `main.js`, `manifest.json` and `styles.css` from the newest plugin version under [Releases](https://github.com/anthonyfelts/catena-obsidian/releases) (not `berean-bible`, which is only the Bible file). Put them in `.obsidian/plugins/catena/` in your vault, restart Obsidian and enable Catena. Do the same to update.
 
 Updating changes only the plugin. Your notes, highlights and imported books stay as they are.
 
@@ -50,7 +50,7 @@ The book list in Settings has:
 
 To build without replacing the installed plugin, set `CATENA_OUT=<file>`.
 
-The BSB is expected at the `bsb-1` release of this repository, made with `build-bsb` ([importer README](tools/README.md)). A new edition needs a new release, size and checksum in `src/jobs/downloads.ts`.
+The BSB is expected at the `berean-bible` release of this repository, made with `build-bsb` ([importer README](tools/README.md)). A new edition needs a new release, address, size and checksum in `src/jobs/downloads.ts`; leave the old release, because older versions download it. Its name must not contain a number: BRAT would read it as a plugin version and show an error.
 
 ## Developer setup
 
@@ -73,7 +73,7 @@ The plugin and importer share one version number; every import records it as `im
 3. `git tag -a 0.2.0`, with the release notes as its message, then push the tag. `.github/workflows/release.yml` tests, builds and creates a **draft** release.
 4. Check the draft on GitHub and publish it.
 
-`test.yml` runs the tests on every push. The `bsb-1` release holds only the Bible file; mark it as a pre-release, so it is never taken for the newest plugin.
+`test.yml` runs the tests on every push. The `berean-bible` release holds only the Bible file; mark it as a pre-release, so it is never taken for the newest plugin.
 
 ## Reader tabs
 
