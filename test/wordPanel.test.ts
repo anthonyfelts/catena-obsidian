@@ -5,9 +5,9 @@ vi.mock("obsidian", () => ({
   ItemView: class { contentEl = document.createElement("div"); constructor(public leaf: unknown) {} },
   WorkspaceLeaf: class {}, Notice: class {}, MarkdownRenderChild: class {},
 }));
-vi.mock("../src/ui/bibleNav", () => ({ openStudyPage: vi.fn(async () => true) }));
+vi.mock("../src/ui/bibleNav", () => ({ openVerseLink: vi.fn(async () => {}) }));
 import { WordPanel } from "../src/ui/WordPanel";
-import { openStudyPage } from "../src/ui/bibleNav";
+import { openVerseLink } from "../src/ui/bibleNav";
 import { normalize } from "../src/core/greek";
 
 beforeAll(() => {
@@ -82,9 +82,9 @@ describe("WordPanel", () => {
     const links = [...entry.querySelectorAll<HTMLElement>("a.catena-lex-ref")];
     expect(links.map((a) => [a.textContent, a.parentElement!.tagName])).toEqual([["Lk 6:20", "B"], ["7:22", "B"]]);
     links[1].click();
-    expect(openStudyPage).toHaveBeenLastCalledWith(expect.anything(), "Luke", 7, 22);
+    expect(openVerseLink).toHaveBeenLastCalledWith(expect.anything(), "Luke 7:22");
   });
-  it("shows Abbott-Smith open when it is the only lexicon; its verses open the study page", async () => {
+  it("shows Abbott-Smith open when it is the only lexicon; its verses are links", async () => {
     const { panel, el } = setup({ abbottSmith: true, bdag: false });
     await panel.setWord({ key: "Matthew 5:3", index: 2 });
     expect(el.querySelector("details.catena-wp-lexicon")).toBeNull();
@@ -92,7 +92,7 @@ describe("WordPanel", () => {
     const links = el.querySelectorAll<HTMLElement>("a.catena-lex-ref");
     expect([...links].map((a) => a.textContent)).toEqual(["Luke 6:20"]);
     links[0].click();
-    expect(openStudyPage).toHaveBeenLastCalledWith(expect.anything(), "Luke", 6, 20);
+    expect(openVerseLink).toHaveBeenLastCalledWith(expect.anything(), "Luke 6:20");
   });
   it("shows header, BDAG, other uses and footer", async () => {
     const { panel, el } = setup();
@@ -124,7 +124,7 @@ describe("WordPanel", () => {
     expect(el.textContent).toContain("Common word — expand a book to list its verses.");
     expect(el.querySelectorAll("details[open]").length).toBe(0);
   });
-  it("expands first book otherwise and lists occurrences; key click opens study page", async () => {
+  it("expands first book otherwise and lists occurrences; key click opens the verse", async () => {
     const { panel, el } = setup();
     await panel.setWord({ key: "Matthew 5:3", index: 2 });
     const open = el.querySelectorAll("details[open]");
@@ -133,7 +133,7 @@ describe("WordPanel", () => {
     expect(open[0].textContent).toContain("Matthew (1)");
     expect(open[0].textContent).toContain("Blessed are the poor");
     (open[0].querySelector("a.catena-wp-key") as HTMLElement).click();
-    expect(openStudyPage).toHaveBeenCalledWith({}, "Matthew", 5, 3);
+    expect(openVerseLink).toHaveBeenCalledWith(expect.anything(), "Matthew 5:3");
   });
   it("back returns to the first word", async () => {
     const { panel, el } = setup();

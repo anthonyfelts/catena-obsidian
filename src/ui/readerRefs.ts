@@ -6,7 +6,7 @@ import { hitTest, type HitEntry, type Rect } from "../core/hittest";
 import { effectiveRefs, isGuessed, matchOverrides, targetLabel } from "../core/refsindex";
 import type { Override, Ref, Target } from "../core/types";
 import { verseKey } from "../core/verses";
-import { openStudyPage, openVerse } from "./bibleNav";
+import { openVerseLink } from "./bibleNav";
 import type { ReaderView } from "./ReaderView";
 import { annotateSection, clearAnnotations, drawerFor, readAccent, stateOf, type CatenaAnnotation, type RefItem } from "./refAnnotations";
 
@@ -51,11 +51,7 @@ export class ChangeVerseModal extends Modal {
 /** Open the study page for a ref's first verse; never creates a note. */
 export async function openRefTarget(plugin: CatenaPlugin, ref: Ref): Promise<void> {
   const t = ref.target;
-  if (plugin.settings.verseLinkTarget === "reader") {
-    await openVerse(plugin, verseKey(t.book, t.chapter, t.verse));
-    return;
-  }
-  await openStudyPage(plugin.app, t.book, t.chapter, t.verse);
+  await openVerseLink(plugin, verseKey(t.book, t.chapter, t.verse));
 }
 
 /** Text of the target verse(s) in the default translation. */

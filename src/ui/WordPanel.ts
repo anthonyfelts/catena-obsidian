@@ -9,7 +9,7 @@ import type { VerseMap } from "../core/types";
 import { parseVerseKey } from "../core/verses";
 import { ordered } from "../core/order";
 import { buildBdagDom, linkBdagRefs } from "./bdagDom";
-import { openStudyPage } from "./bibleNav";
+import { openVerseLink } from "./bibleNav";
 import { renderGreekLine } from "./greekLine";
 
 export const VIEW_TYPE_WORD_PANEL = "catena-word-panel";
@@ -216,10 +216,7 @@ export class WordPanel extends ItemView {
 
   private async showEntries(id: LexiconId, body: HTMLElement, entries: BdagEntry[]): Promise<void> {
     const books = id === "bdag" ? await this.verses() : null; // BDAG's file has no links of its own
-    const open = (key: string) => {
-      const p = parseVerseKey(key);
-      if (p) void openStudyPage(this.plugin.app, p.book, p.chapter, p.verse).catch(console.error);
-    };
+    const open = (key: string) => void openVerseLink(this.plugin, key).catch(console.error);
     for (const e of entries) {
       const box = body.createDiv({ cls: "catena-wp-bdag-entry" });
       if (!e.html.includes("catena-bdag-hw")) box.createDiv({ cls: "catena-wp-headword", text: e.headword });
@@ -270,7 +267,7 @@ export class WordPanel extends ItemView {
       const a = row.createEl("a", { cls: "catena-wp-key", text: key, attr: { href: "#" } });
       a.onclick = (e) => {
         e.preventDefault();
-        void openStudyPage(this.plugin.app, p.book, p.chapter, p.verse).catch(console.error);
+        void openVerseLink(this.plugin, key).catch(console.error);
       };
       if (translation) {
         const text = (await this.plugin.store.verse(translation, p.book, p.chapter, p.verse))?.text;

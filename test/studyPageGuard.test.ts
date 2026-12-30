@@ -8,7 +8,8 @@ vi.mock("obsidian", () => ({
 vi.mock("../src/ui/ReaderView", () => ({ openReader: vi.fn() }));
 vi.mock("../src/ui/readerHighlights", () => ({ highlightLabel: vi.fn(), openHighlightNote: vi.fn() }));
 
-import { openStudyPage } from "../src/ui/bibleNav";
+import { openReader } from "../src/ui/ReaderView";
+import { openStudyPage, openVerseLink } from "../src/ui/bibleNav";
 
 function app(exists: boolean) {
   return {
@@ -31,4 +32,16 @@ describe("openStudyPage", () => {
     expect(a.metadataCache.getFirstLinkpathDest).toHaveBeenCalledWith("Psalm 23", "");
     expect(notices).toEqual(['Catena: no study page "Psalm 23" yet.']);
   });
+});
+
+it("openVerseLink follows the setting", async () => {
+  const openLinkText = vi.fn(async () => {});
+  const app = { metadataCache: { getFirstLinkpathDest: () => ({}) }, workspace: { openLinkText } };
+  const plugin = { app, settings: { verseLinkTarget: "study-page" }, store: { settings: async () => ({ default_translation: "bsb" }) } } as any;
+  await openVerseLink(plugin, "Romans 8:28");
+  expect(openLinkText).toHaveBeenCalledWith("Romans 8#^v28", "", false);
+  plugin.settings.verseLinkTarget = "reader";
+  await openVerseLink(plugin, "Romans 8:28");
+  expect(openReader).toHaveBeenCalledWith(plugin, "bsb", { verse: "Romans 8:28" }, false);
+  expect(openLinkText).toHaveBeenCalledTimes(1);
 });

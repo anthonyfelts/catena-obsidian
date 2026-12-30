@@ -54,6 +54,14 @@ export async function openStudyPage(app: App, book: string, chapter: number, ver
   return true;
 }
 
+/** Open a verse where the setting *Verse links open in* says. */
+export async function openVerseLink(plugin: CatenaPlugin, key: string): Promise<void> {
+  const v = parseVerseKey(key);
+  if (!v) return;
+  if (plugin.settings.verseLinkTarget === "reader") await openVerse(plugin, key);
+  else await openStudyPage(plugin.app, v.book, v.chapter, v.verse);
+}
+
 export class GoToVerseModal extends Modal {
   private input!: HTMLInputElement;
   private select!: HTMLSelectElement;
