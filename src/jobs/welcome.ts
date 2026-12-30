@@ -13,9 +13,15 @@ When you're ready, delete this note and make the vault your own.`;
 export const isStockWelcome = (note: string): boolean =>
   note.replace(/\r\n/g, "\n").trim().replace("you are ready", "you're ready") === STOCK_WELCOME; // British English
 
-export const WELCOME = `*Catena* is Latin for "chain": comments on Scripture, linked verse by verse. This vault has a study page for every chapter of the Bible, connected to your books, highlights and notes.
+export const WELCOME = `This vault has a study page for every chapter of the Bible, connected to your books, highlights and notes.
 
 **Start here:** [[John 1]] · [[Genesis 1]] · [[Psalm 1]] · [[Romans 1]]
+
+## Why "Catena"?
+
+*Catena* is Latin for "chain". From about the 500s through the Middle Ages, many commentaries were catenas: short passages from earlier writers, such as Augustine and John Chrysostom, linked together verse by verse. The best known is the *Catena Aurea*, or "Golden Chain", which Thomas Aquinas compiled on the four Gospels in the 1260s.
+
+Catena does the same with your own library. Choose a verse, and what your commentaries and other books say about it is gathered in one place, next to your highlights and notes.
 
 ## Read
 
