@@ -33,7 +33,7 @@ Run as `.venv/bin/python -m catena_tools <command>`; `<command> --help` lists th
 
 | Command | What it does |
 |---|---|
-| `import-bible <epub> --profile <id> [--default]` | Import a Bible EPUB. Profiles: `bsb`, `esv2007`, `nasb2020`, `nkjv`, or `auto` to detect which one fits. `--default` makes it the default Bible. |
+| `import-bible <epub> --profile <id> [--default]` | Import a Bible EPUB. Profiles: `bsb`, `esv2007`, `nasb2020`, `nkjv`, or `auto` to detect which one fits (it refuses other editions and partial Bibles). `--allow-skipped` switches the default even if some study pages must be left alone. `--default` makes it the default Bible. |
 | `set-default <id>` | Make an imported Bible the default: study pages get its verse text, everything outside the markers stays. Lists verses it has no text for. Run `import-greek-nt` again afterwards. |
 | `build-bsb <usfm.zip> <out.epub>` | Build the clean Berean Standard Bible EPUB (see below). |
 | `import-book <epub> --id <id> --title <title> [--bible-book <book>]` | Import a commentary or other book EPUB (see *Naming books*). `--bible-book` says which Bible book a commentary covers (`none` for any other book) and replaces the saved answer; without it, the library folder decides. |
@@ -46,7 +46,7 @@ Run as `.venv/bin/python -m catena_tools <command>`; `<command> --help` lists th
 | `export-location-fixtures <out-file>` | Export synthetic DOM location fixtures for the Obsidian plugin's tests. |
 | `export-fingerprint-fixture <out-dir>` | Write a synthetic EPUB and its fingerprint for the Obsidian plugin's tests. |
 
-`import-bible` and `import-book` take `--no-original` when the EPUB is only temporary: `verify` then checks just the
+`import-bible`, `import-book` and `import-greek-nt` take `--no-original` when the EPUB is only temporary: `verify` then checks just the
 vault's copy. `--progress` before any command prints progress lines.
 
 Examples:

@@ -8,7 +8,21 @@ Data comes from the Catena importer (`catena_tools`), which writes study pages a
 
 This folder is symlinked into the vault as `.obsidian/plugins/catena`. Build with `npm run build` (writes `main.js` here), then reload Obsidian.
 
-## Setup
+## Set up Catena
+
+In a new vault, *Set up Catena* opens by itself (also a command, and in Settings; computers only). Choose the free Berean Standard Bible or your own EPUB (NASB 2020, ESV 2007 or NKJV Study Bible, without copy protection), and whether to add the Greek New Testament. It creates a study page for every chapter. No Python or terminal is needed: the importer runs inside Obsidian.
+
+*Default Bible* in Settings changes the text on the study pages and the Bible that opens for verse links. It first says how many pages will change and which verses the new Bible lacks. Everything outside the generated text, and every highlight, stays as it is. If Obsidian closes while pages are being written, the next start offers to finish.
+
+The first import downloads what it needs (Python runtime, BSB, Greek) into the plugin's `downloads/` folder and checks it against built-in checksums; after that it works offline. Your books are never uploaded.
+
+### How it works
+
+`src/jobs/` copies the vault files a job needs to a background worker, which runs `tools/catena_tools` in [Pyodide](https://pyodide.org) without access to the vault or network. `importWriter.ts` is the only code that writes the result: it allows only the paths an import owns, reads each study page again just before changing it, replaces only the text between the markers, and writes `settings.json` last. The importer's Python files and Pyodide's JavaScript are built into `main.js` (`scripts/bundled.mjs`), so after changing the importer, run `npm run build`. To build without replacing the installed plugin, set `CATENA_OUT=<file>`.
+
+The BSB is expected at the `bsb-1` release of this repository, made with `build-bsb` ([importer README](tools/README.md)). A new edition needs a new release, size and checksum in `src/jobs/downloads.ts`.
+
+## Developer setup
 
 1. `tools/setup.sh <path to your vault>` sets up the importer, builds the plugin and links it into the vault. It saves the path in `.catena-vault`, which is not committed.
 2. After code changes, `npm run build` is enough. `npm run link` makes just the link; it is idempotent and refuses to replace a real folder or a link elsewhere.

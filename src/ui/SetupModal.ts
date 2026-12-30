@@ -16,6 +16,7 @@ export class SetupModal extends Modal {
   private open_ = false;
   /** Answers a waiting confirmation with "no" when the window is closed. */
   private decline: (() => void) | null = null;
+  private offWindow: () => void = () => {};
   private choice: "bsb" | "epub" = "bsb";
   private epub: { name: string; data: ArrayBuffer } | null = null;
   private greek = true;
@@ -28,13 +29,20 @@ export class SetupModal extends Modal {
   onOpen(): void {
     this.open_ = true;
     this.modalEl.addClass("catena-setup");
+    // Settings can be a window of its own: closing it must end this screen too
+    const win = this.modalEl.ownerDocument.defaultView;
+    const gone = () => this.close();
+    win?.addEventListener("pagehide", gone);
+    this.offWindow = () => win?.removeEventListener("pagehide", gone);
     if (this.plan) void this.start(this.plan);
     else if (this.plugin.pendingImport) this.showResume();
     else void this.showForm();
   }
 
   onClose(): void {
+    if (!this.open_) return;
     this.open_ = false;
+    this.offWindow();
     if (!this.writing) this.abort?.abort();
     this.decline?.();
     this.contentEl.empty();
@@ -225,7 +233,10 @@ export class SetupModal extends Modal {
 
   private showError(message: string, plan: BiblePlan): void {
     const el = this.fresh("That didn't work");
-    el.createEl("p", { cls: "mod-warning", text: message });
+    el.createEl("p", { cls: "mod-warning", text: message.charAt(0).toUpperCase() + message.slice(1) });
+    if (plan.bible.kind === "epub" && !this.plugin.pendingImport) {
+      el.createEl("p", { text: `Catena can read these Bible EPUBs: ${OWN_BIBLES}. You can also go back and use the free Berean Standard Bible.` });
+    }
     el.createEl("p", { text: this.plugin.pendingImport ? "Some files were already written. Trying again finishes the import." : "Nothing in your vault was changed." });
     this.buttons([
       { text: "Close", run: () => this.close() },
