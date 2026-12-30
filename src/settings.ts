@@ -1,6 +1,7 @@
 import { App, Platform, PluginSettingTab, Setting } from "obsidian";
 import type CatenaPlugin from "./main";
 import type { BookInfo } from "./core/types";
+import { DICTIONARIES, DICTIONARY_NAMES } from "./core/dictionary";
 import { LEXICON_NAMES, LEXICONS } from "./core/greek";
 import type { BookKind } from "./jobs/pending";
 import type { ImportMethod } from "./jobs/setup";
@@ -99,6 +100,7 @@ export class CatenaSettingTab extends PluginSettingTab {
     const greek = containerEl.createDiv();
     this.displayGreek(greek);
     if (desktop) void this.displayLexicons(greek).catch(console.error);
+    if (desktop) void this.displayDictionaries(containerEl.createDiv()).catch(console.error);
     this.displayStudyPages(containerEl);
     if (desktop) this.displayAdvanced(containerEl);
   }
@@ -253,6 +255,23 @@ export class CatenaSettingTab extends PluginSettingTab {
     const again = () => this.display();
     for (const id of [...LEXICONS].reverse()) {
       if (!added.includes(id)) row.addButton((b) => b.setButtonText(`Add ${LEXICON_NAMES[id]}`).onClick(() => this.plugin.addLexicon(id, again)));
+    }
+  }
+
+  private async displayDictionaries(el: HTMLElement): Promise<void> {
+    const { store } = this.plugin;
+    if (!(await store.translations().catch(() => [])).length) return; // Catena isn't set up yet
+    const has = await Promise.all(DICTIONARIES.map(async (id) => !!(await store.dictIndex(id))));
+    const added = DICTIONARIES.filter((_, i) => has[i]);
+    new Setting(el).setName("Bible dictionary").setHeading();
+    const row = new Setting(el)
+      .setName("Dictionaries")
+      .setDesc(added.length
+        ? `${added.map((id) => DICTIONARY_NAMES[id]).join(" and ")}. Select a word and right-click to look it up.`
+        : "Look up people, places and subjects. Tyndale's dictionary is free; Anchor needs your own PDF.");
+    const again = () => this.display();
+    for (const id of [...DICTIONARIES].reverse()) {
+      if (!added.includes(id)) row.addButton((b) => b.setButtonText(id === "abd" ? "Add Anchor" : "Add Tyndale").onClick(() => this.plugin.addDictionary(id, again)));
     }
   }
 

@@ -7,7 +7,7 @@ import { buildChapterCites, type ChapterCite } from "../core/studyRows";
 import { groupCitesByBook, page, PAGE_SIZE } from "../core/versePanel";
 import type { StudyNote, Target } from "../core/types";
 import { openReader } from "./ReaderView";
-import type { DictCite } from "../core/dictionary";
+import { DICTIONARIES, DICTIONARY_NAMES, type DictCite, type DictionaryId } from "../core/dictionary";
 
 export type NoteItem = StudyNote & { bibleId: string; source: string };
 export type XrefItem = { target: Target; label: string };
@@ -17,8 +17,7 @@ export type PageData = {
   notes: Record<string, NoteItem[]>;
   xrefs: Record<string, XrefItem[]>;
   titles: Map<string, string>;
-  dict: Map<string, DictCite[]>;
-  dictTitle: string | null;
+  dict: Map<string, (DictCite & { dict: DictionaryId })[]>;
 };
 
 const pageCache = new Map<string, { version: number; data: Promise<PageData> }>();
@@ -51,12 +50,13 @@ export function pageData(plugin: CatenaPlugin, book: string, chapter: number): P
     for (const [k, arr] of Object.entries(await store.xrefs().catch(() => ({} as Record<string, XrefItem[]>)))) {
       if (k.startsWith(prefix)) xrefs[k] = arr;
     }
-    const dict = new Map<string, DictCite[]>();
-    for (const [k, arr] of Object.entries((await store.dictCites(book).catch(() => null)) ?? {})) {
-      if (k.startsWith(prefix) && arr.length) dict.set(k, arr);
+    const dict: PageData["dict"] = new Map();
+    for (const id of DICTIONARIES) {
+      for (const [k, arr] of Object.entries((await store.dictCites(id, book).catch(() => null)) ?? {})) {
+        if (k.startsWith(prefix) && arr.length) dict.set(k, [...(dict.get(k) ?? []), ...arr.map((c) => ({ ...c, dict: id }))]);
+      }
     }
-    const dictTitle = dict.size ? ((await store.dictManifest().catch(() => null))?.title ?? null) : null;
-    return { cites: buildChapterCites(books, book, chapter), notes, xrefs, titles, dict, dictTitle };
+    return { cites: buildChapterCites(books, book, chapter), notes, xrefs, titles, dict };
   })();
   pageCache.set(key, { version: store.version, data });
   data.catch(() => pageCache.delete(key));
@@ -165,14 +165,16 @@ export function renderCites(plugin: CatenaPlugin, panel: HTMLElement, data: Page
       if (ref.snippet) item.createDiv({ cls: "catena-sp-snippet", text: ref.snippet });
     });
   }
-  const dict = data.dict?.get(key) ?? [];
-  if (dict.length) {
-    renderGroup(plugin, panel, "dictionary", data.dictTitle ?? "Anchor Bible Dictionary", dict, (list, c) => {
+  for (const id of DICTIONARIES) {
+    const dict = (data.dict?.get(key) ?? []).filter((c) => c.dict === id);
+    if (!dict.length) continue;
+    // Anchor's key is from when it was the only one: folded groups stay folded
+    renderGroup(plugin, panel, id === "abd" ? "dictionary" : `dictionary:${id}`, DICTIONARY_NAMES[id], dict, (list, c) => {
       const item = list.createDiv({ cls: "catena-sp-item catena-sp-cite" });
       const link = item.createEl("a", { text: c.label, cls: "catena-sp-cite-label", attr: { href: "#" } });
       link.onclick = (e) => {
         e.preventDefault();
-        void import("./DictionaryPanel").then((m) => m.revealDictionaryPanel(plugin, { id: c.id, block: c.block, start: c.start, end: c.end })).catch(console.error);
+        void import("./DictionaryPanel").then((m) => m.revealDictionaryPanel(plugin, { dict: id, id: c.id, block: c.block, start: c.start, end: c.end })).catch(console.error);
       };
       if (c.snippet) item.createDiv({ cls: "catena-sp-snippet", text: c.snippet });
     });

@@ -1,5 +1,6 @@
 import { MarkdownView, type Menu } from "obsidian";
 import type CatenaPlugin from "../main";
+import { DICTIONARIES } from "../core/dictionary";
 import { revealDictionaryPanel } from "./DictionaryPanel";
 import { ReaderView } from "./ReaderView";
 
@@ -27,7 +28,7 @@ export async function hasDictionary(plugin: CatenaPlugin): Promise<boolean> {
     return cache.ok;
   }
   const version = store.version;
-  const ok = !!(await store.dictIndex().catch(() => null));
+  const ok = (await Promise.all(DICTIONARIES.map((id) => store.dictIndex(id).catch(() => null)))).some(Boolean);
   cache = { store, version, ok };
   plugin.dictAvailable = ok;
   return ok;

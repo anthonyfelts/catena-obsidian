@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("obsidian", () => ({
   ItemView: class { contentEl = document.createElement("div"); constructor(public leaf: unknown) {} },
-  WorkspaceLeaf: class {}, Notice: class {}, MarkdownRenderChild: class {},
+  WorkspaceLeaf: class {}, Modal: class {}, Platform: { isDesktopApp: true }, Notice: class {}, MarkdownRenderChild: class {},
 }));
 import { DictionaryPanel, dictActions } from "../src/ui/DictionaryPanel";
 
@@ -70,7 +70,16 @@ const ART: Record<string, any> = {
   },
   stub: { title: "STUBBY", category: null, authors: [], outline: [], blocks: [], bibliography: [], stub: true, parts: [] },
 };
-function setup(opts: { noData?: boolean; delay?: Record<string, number> } = {}) {
+const TYNDALE: Record<string, any> = {
+  aaron: { title: "Aaron", category: null, authors: [], outline: [], bibliography: [], stub: false, parts: [],
+    blocks: [{ type: "p", text: "See also Zion, City of; See Zion.", links: [{ start: 9, end: 22, id: "zion-t" }] }] },
+  "zion-t": { title: "Zion", category: null, authors: [], outline: [], blocks: [{ type: "p", text: "Tyndale on Zion." }], bibliography: [], stub: false, parts: [] },
+};
+const TYNDALE_INDEX = {
+  articles: { aaron: info("Aaron", "a", { category: null, number: null }), "zion-t": info("Zion", "a", { category: null, number: null }) },
+  keys: { aaron: ["aaron"], zion: ["zion-t"] }, redirects: {}, parts: {},
+};
+function setup(opts: { two?: boolean; noData?: boolean; delay?: Record<string, number> } = {}) {
   const index = {
     articles: {
       apollos: info("APOLLOS"), priscilla: info("PRISCILLA"), mary1: info("MARY 1"), mary2: info("MARY 2", "a", { number: "2" }), stub: info("STUBBY", "a", { stub: true, category: null }),
@@ -82,8 +91,8 @@ function setup(opts: { noData?: boolean; delay?: Record<string, number> } = {}) 
     redirects: {}, parts: { isaiah: ["First Isaiah", "Second Isaiah"] },
   };
   const store = {
-    dictIndex: async () => (opts.noData ? null : index),
-    dictShard: async (s: string) => { if (opts.delay?.[s]) await new Promise((r) => setTimeout(r, opts.delay![s])); return ART; },
+    dictIndex: async (d: string) => (opts.noData ? null : d === "abd" ? index : opts.two ? TYNDALE_INDEX : null),
+    dictShard: async (d: string, s: string) => { if (d === "tyndale") return TYNDALE; if (opts.delay?.[s]) await new Promise((r) => setTimeout(r, opts.delay![s])); return ART; },
   };
   const plugin = { store, app: {} } as any;
   const panel = new DictionaryPanel({} as any, plugin);
@@ -91,10 +100,44 @@ function setup(opts: { noData?: boolean; delay?: Record<string, number> } = {}) 
 }
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
+describe("two dictionaries", () => {
+  it("shows the first one's article, with a link to the same article in the other", async () => {
+    const { panel, el } = setup({ two: true });
+    await panel.showLookup("Zion");
+    expect(el.textContent).toContain("Zion text.");
+    const also = el.querySelector<HTMLElement>(".catena-dict-source a")!;
+    expect(also.textContent).toBe("Also in Tyndale Open Bible Dictionary");
+    also.click();
+    await flush(); await flush();
+    expect(el.textContent).toContain("Tyndale on Zion.");
+    expect(el.querySelector(".catena-wp-footer")!.textContent).toContain("CC BY-SA 4.0");
+    expect(el.querySelector(".catena-dict-source a")!.textContent).toBe("Also in Anchor Bible Dictionary");
+  });
+  it("finds what only the second one has, and follows its own links", async () => {
+    const { panel, el } = setup({ two: true });
+    await panel.showLookup("Aaron");
+    const links = [...el.querySelectorAll<HTMLElement>("p a")];
+    expect(links.map((a) => a.textContent)).toEqual(["Zion, City of"]); // no guessed "See" links
+    links[0].click();
+    await flush(); await flush();
+    expect(el.textContent).toContain("Tyndale on Zion.");
+  });
+  it("suggests a shared title once", async () => {
+    const { panel, el } = setup({ two: true });
+    await panel.showLookup("Zi");
+    expect([...el.querySelectorAll(".catena-dict-suggestion")].map((a) => a.textContent)).toEqual(["ZION"]);
+  });
+  it("shows no switch when there is only one", async () => {
+    const { panel, el } = setup();
+    await panel.showLookup("Zion");
+    expect(el.querySelector(".catena-dict-source")).toBeNull();
+  });
+});
+
 describe("DictionaryPanel", () => {
   it("renders title, authors, outline, blocks, collapsed bibliography, footer", async () => {
     const { panel, el } = setup();
-    await panel.showArticle({ id: "apollos" });
+    await panel.showArticle({ dict: "abd", id: "apollos" });
     expect(el.querySelector("input")).not.toBeNull();
     const t = el.textContent!;
     expect(t).toContain("APOLLOS");
@@ -114,7 +157,7 @@ describe("DictionaryPanel", () => {
     const { panel, el, plugin } = setup();
     const verse = vi.fn();
     dictActions.verse = verse;
-    await panel.showArticle({ id: "apollos" });
+    await panel.showArticle({ dict: "abd", id: "apollos" });
     const a = el.querySelector("a.catena-dict-ref") as HTMLElement;
     expect(a.textContent).toBe("Gen 1:1");
     a.click();
@@ -122,7 +165,7 @@ describe("DictionaryPanel", () => {
   });
   it("See link runs lookup and shows target", async () => {
     const { panel, el } = setup();
-    await panel.showArticle({ id: "apollos" });
+    await panel.showArticle({ dict: "abd", id: "apollos" });
     const a = el.querySelector("a.catena-dict-see") as HTMLElement;
     expect(a.textContent).toBe("See also Priscilla and Aquila");
     a.click();
@@ -131,7 +174,7 @@ describe("DictionaryPanel", () => {
   });
   it("See links: real shapes link only when they resolve, text stays plain otherwise", async () => {
     const { panel, el } = setup();
-    await panel.showArticle({ id: "seer" });
+    await panel.showArticle({ dict: "abd", id: "seer" });
     const links = [...el.querySelectorAll("a.catena-dict-see")].map((a) => a.textContent);
     expect(links).toEqual(["See also MEHUMAN (PERSON)", "see BETHEL", "See ZION", "See ZION (PLACE)", "BETHEL (PLACE)", "See MEHUMAN (PERSON)"]);
     const ps = el.querySelectorAll("p");
@@ -143,7 +186,7 @@ describe("DictionaryPanel", () => {
   });
   it("See link click looks up the term without its category", async () => {
     const { panel, el } = setup();
-    await panel.showArticle({ id: "seer" });
+    await panel.showArticle({ dict: "abd", id: "seer" });
     (el.querySelector("a.catena-dict-see") as HTMLElement).click();
     await flush();
     expect(el.querySelector(".catena-dict-title")?.textContent).toContain("MEHUMAN");
@@ -168,7 +211,7 @@ describe("DictionaryPanel", () => {
   });
   it("table block renders folded under its caption with one cell per column", async () => {
     const { panel, el } = setup();
-    await panel.showArticle({ id: "tabled" });
+    await panel.showArticle({ dict: "abd", id: "tabled" });
     const d = el.querySelector("details.catena-dict-table") as HTMLDetailsElement;
     expect(d.open).toBe(false);
     expect(d.querySelector("summary")!.textContent).toBe("Table 1. The Kings");
@@ -179,9 +222,9 @@ describe("DictionaryPanel", () => {
 
   it("back returns to previous article", async () => {
     const { panel, el } = setup();
-    await panel.showArticle({ id: "apollos" });
+    await panel.showArticle({ dict: "abd", id: "apollos" });
     expect(el.querySelector(".catena-dict-back")).toBeNull();
-    await panel.showArticle({ id: "priscilla" });
+    await panel.showArticle({ dict: "abd", id: "priscilla" });
     (el.querySelector(".catena-dict-back") as HTMLElement).click();
     await flush();
     expect(el.textContent).toContain("APOLLOS");
@@ -216,7 +259,7 @@ describe("DictionaryPanel", () => {
   });
   it("stub shows \"Article text not found in this copy\"", async () => {
     const { panel, el } = setup();
-    await panel.showArticle({ id: "stub" });
+    await panel.showArticle({ dict: "abd", id: "stub" });
     expect(el.textContent).toContain("STUBBY");
     expect(el.textContent).toContain("Article text not found in this copy");
   });
@@ -224,20 +267,23 @@ describe("DictionaryPanel", () => {
     const { panel, el } = setup();
     const scroll = vi.fn();
     (Element.prototype as any).scrollIntoView = scroll;
-    await panel.showArticle({ id: "apollos", block: 1, start: 40, end: 47 });
+    await panel.showArticle({ dict: "abd", id: "apollos", block: 1, start: 40, end: 47 });
     const m = el.querySelectorAll("mark.catena-dict-flash");
     expect([...m].map((x) => x.textContent).join("")).toBe("Gen 1:1");
     expect(scroll).toHaveBeenCalled();
     expect(el.querySelectorAll("p")[0].textContent).toBe(ART.apollos.blocks[1].text);
-    await panel.showArticle({ id: "apollos", block: 3, start: 6, end: 10 });
+    await panel.showArticle({ dict: "abd", id: "apollos", block: 3, start: 6, end: 10 });
     expect(el.querySelector("mark.catena-dict-flash")?.textContent).toBe("life");
     delete (Element.prototype as any).scrollIntoView;
   });
-  it("no data shows import hint", async () => {
-    const { panel, el } = setup({ noData: true });
+  it("offers the free dictionary when there is none", async () => {
+    const { panel, el, plugin } = setup({ noData: true });
+    plugin.addDictionary = vi.fn();
     await panel.showLookup("x");
-    expect(el.textContent).toContain("No Bible dictionary imported");
-    expect(el.textContent).toContain('import-dictionary "<library>/dictionaries/<file>.pdf" --id abd --title "Anchor Bible Dictionary"');
+    const add = el.querySelector("button")!;
+    expect(add.textContent).toBe("Add the Tyndale Open Bible Dictionary (free)");
+    add.click();
+    expect(plugin.addDictionary).toHaveBeenCalledWith("tyndale", expect.any(Function));
   });
   it("never uses innerHTML", async () => {
     const setter = vi.fn();
@@ -246,7 +292,7 @@ describe("DictionaryPanel", () => {
     const ins = vi.spyOn(Element.prototype, "insertAdjacentHTML");
     try {
       const { panel } = setup();
-      await panel.showArticle({ id: "apollos", block: 1, start: 0, end: 5 });
+      await panel.showArticle({ dict: "abd", id: "apollos", block: 1, start: 0, end: 5 });
       await panel.showLookup("Mary");
       await panel.showLookup("zzz");
       expect(setter).not.toHaveBeenCalled();
@@ -262,8 +308,8 @@ describe("DictionaryPanel", () => {
     const orig = store.dictShard;
     let n = 0;
     store.dictShard = async (s: string) => { if (n++ === 0) await new Promise((r) => setTimeout(r, 30)); return orig(s); };
-    const first = panel.showArticle({ id: "apollos" });
-    const second = panel.showArticle({ id: "priscilla" });
+    const first = panel.showArticle({ dict: "abd", id: "apollos" });
+    const second = panel.showArticle({ dict: "abd", id: "priscilla" });
     await Promise.all([first, second]);
     expect(el.textContent).toContain("PRISCILLA");
     expect(el.textContent).not.toContain("Later life.");

@@ -44,34 +44,34 @@ describe("renderCites pagination", () => {
   });
 });
 
-const dc = (i: number) => ({ id: `a${i}`, block: i, start: 1, end: 5, label: `Art ${i}`, snippet: `snip ${i}` });
+const dc = (i: number, dict = "abd") => ({ dict, id: `a${i}`, block: i, start: 1, end: 5, label: `Art ${i}`, snippet: `snip ${i}` });
 const bookCite = { bookId: "a", ref: { label: "r0", confidence: "named", snippet: "s", start: {} } };
 
 describe("renderCites dictionary group", () => {
   it("dictionary group after books, with label and snippet", () => {
-    const data = { cites: new Map([["Romans 8:28", [bookCite]]]), titles: new Map([["a", "Book A"]]), dict: new Map([["Romans 8:28", [dc(1)]]]), dictTitle: "ABD" } as any;
+    const data = { cites: new Map([["Romans 8:28", [bookCite]]]), titles: new Map([["a", "Book A"]]), dict: new Map([["Romans 8:28", [dc(1)]]]) } as any;
     const panel = document.createElement("div");
     renderCites({} as any, panel, data, "Romans 8:28");
     const titles = [...panel.querySelectorAll(".catena-sp-group-title")].map((e) => e.textContent);
-    expect(titles).toEqual(["Book A", "ABD"]);
+    expect(titles).toEqual(["Book A", "Anchor Bible Dictionary"]);
     const g = panel.querySelectorAll(".catena-sp-group")[1];
     expect(g.querySelector(".catena-sp-cite-label")!.textContent).toBe("Art 1");
     expect(g.querySelector(".catena-sp-snippet")!.textContent).toBe("snip 1");
   });
-  it("falls back to the default title", () => {
-    const data = { cites: new Map(), titles: new Map(), dict: new Map([["k", [dc(1)]]]), dictTitle: null } as any;
+  it("gives each dictionary its own group", () => {
+    const data = { cites: new Map(), titles: new Map(), dict: new Map([["k", [dc(1), dc(2, "tyndale"), dc(3, "tyndale")]]]) } as any;
     const panel = document.createElement("div");
     renderCites({} as any, panel, data, "k");
-    expect(panel.querySelector(".catena-sp-group-title")!.textContent).toBe("Anchor Bible Dictionary");
+    expect([...panel.querySelectorAll(".catena-sp-group-head")].map((e) => e.textContent)).toEqual(["Anchor Bible Dictionary(1)", "Tyndale Open Bible Dictionary(2)"]);
   });
   it("click opens panel at block/start/end", async () => {
     const plugin = {} as any;
-    const data = { cites: new Map(), titles: new Map(), dict: new Map([["k", [dc(3)]]]), dictTitle: null } as any;
+    const data = { cites: new Map(), titles: new Map(), dict: new Map([["k", [dc(3)]]]) } as any;
     const panel = document.createElement("div");
     renderCites(plugin, panel, data, "k");
     panel.querySelector<HTMLElement>(".catena-sp-cite-label")!.click();
     await vi.waitFor(() => expect(revealDictionaryPanel).toHaveBeenCalled());
-    expect(revealDictionaryPanel).toHaveBeenCalledWith(plugin, { id: "a3", block: 3, start: 1, end: 5 });
+    expect(revealDictionaryPanel).toHaveBeenCalledWith(plugin, { dict: "abd", id: "a3", block: 3, start: 1, end: 5 });
   });
   it("section count includes dictionary cites", () => {
     const n = verseRowCounts("k", { highlights: () => [], cites: new Map([["k", [1, 2]]]), dict: new Map([["k", [1, 2, 3]]]), notes: {}, xrefs: {} });
@@ -82,12 +82,12 @@ describe("renderCites dictionary group", () => {
     const a = document.createElement("div");
     const b = document.createElement("div");
     renderCites({} as any, a, base, "k");
-    renderCites({} as any, b, { ...base, dict: new Map(), dictTitle: "ABD" }, "k");
+    renderCites({} as any, b, { ...base, dict: new Map() }, "k");
     expect(b.innerHTML).toBe(a.innerHTML);
     expect(a.querySelectorAll(".catena-sp-group").length).toBe(1);
   });
   it("paging applies to dictionary group", () => {
-    const data = { cites: new Map(), titles: new Map(), dict: new Map([["k", Array.from({ length: 45 }, (_, i) => dc(i))]]), dictTitle: null } as any;
+    const data = { cites: new Map(), titles: new Map(), dict: new Map([["k", Array.from({ length: 45 }, (_, i) => dc(i))]]) } as any;
     const panel = document.createElement("div");
     renderCites({} as any, panel, data, "k");
     const count = () => panel.querySelectorAll(".catena-sp-cite").length;
@@ -107,7 +107,6 @@ describe("renderCites collapsible sources", () => {
     cites: new Map([["k", Array.from({ length: 3 }, (_, i) => ({ bookId: "a", ref: { label: `r${i}`, confidence: "named", snippet: "", start: {} } }))]]),
     titles: new Map([["a", "Book A"]]),
     dict: new Map([["k", [dc(1), dc(2)]]]),
-    dictTitle: "ABD",
   }) as any;
   const pluginWith = (collapsed: string[]) => ({ settings: { collapsedSources: collapsed }, saveSettings: vi.fn(async () => {}) }) as any;
   const groups = (panel: HTMLElement) => [...panel.querySelectorAll<HTMLElement>(".catena-sp-group")];

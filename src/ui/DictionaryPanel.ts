@@ -1,19 +1,21 @@
 /** Right-sidebar Bible dictionary panel: articles, outline, clickable verse refs and See links, history. */
-import { ItemView, WorkspaceLeaf } from "obsidian";
+import { ItemView, Platform, WorkspaceLeaf } from "obsidian";
 import type CatenaPlugin from "../main";
-import { lookup, lookupKey, variants } from "../core/dictionary";
-import type { DictArticle, DictBlock, DictIndex } from "../core/dictionary";
+import { DICTIONARIES, DICTIONARY_NAMES, lookup, lookupKey, variants } from "../core/dictionary";
+import type { DictArticle, DictBlock, DictIndex, DictionaryId, LookupResult } from "../core/dictionary";
 
 export const VIEW_TYPE_DICTIONARY_PANEL = "catena-dictionary-panel";
 
-export type DictTarget = { id: string; block?: number; start?: number; end?: number };
+export type DictTarget = { dict: DictionaryId; id: string; block?: number; start?: number; end?: number };
 
 /** Verse-link hook; `main.ts` sets it to open the verse panel. */
 export const dictActions: { verse?: (plugin: CatenaPlugin, key: string) => void } = {};
 
-const FOOTER = "The Anchor Bible Dictionary, ed. David Noel Freedman (Doubleday, 1992)";
+const FOOTERS: Record<DictionaryId, string> = {
+  abd: "The Anchor Bible Dictionary, ed. David Noel Freedman (Doubleday, 1992)",
+  tyndale: "Adapted from Tyndale Open Bible Dictionary. The original work by Tyndale House Publishers is available for free at http://www.tyndaleopenresources.com. CC BY-SA 4.0. Layout and links converted for Catena; maps, pictures and text styles left out.",
+};
 const STUB_TEXT = "Article text not found in this copy";
-const IMPORT_CMD = 'cd tools && .venv/bin/python -m catena_tools import-dictionary "<library>/dictionaries/<file>.pdf" --id abd --title "Anchor Bible Dictionary"';
 const SEE_PREFIX = /\bsee (also )?/gi;
 const UPPER_RUN = /[A-Z][A-Z’'\-]*(?:[ ,]+[A-Z][A-Z’'\-]*)*(?![a-z])/y;
 const MIXED_RUN = /[A-Z][^.;)\n]*/y;
@@ -63,11 +65,11 @@ export function seeSpans(text: string, has: (term: string) => boolean): SeeSpan[
 
 type View =
   | { kind: "article"; t: DictTarget }
-  | { kind: "candidates"; term: string; ids: string[] }
-  | { kind: "none"; term: string; suggestions: string[] }
+  | { kind: "candidates"; dict: DictionaryId; term: string; ids: string[] }
+  | { kind: "none"; term: string; suggestions: { dict: DictionaryId; id: string; title: string }[] }
   | { kind: "empty" };
 
-type Seg = { text: string; link?: { kind: "ref"; key: string } | { kind: "see"; term: string }; flash?: boolean };
+type Seg = { text: string; link?: { kind: "ref"; key: string } | { kind: "see"; term: string } | { kind: "article"; id: string }; flash?: boolean };
 
 /** Split a block's text into plain / ref / See segments, then mark the flash range. */
 function segments(b: DictBlock, flash?: [number, number], has: (term: string) => boolean = () => false): Seg[] {
@@ -77,7 +79,8 @@ function segments(b: DictBlock, flash?: [number, number], has: (term: string) =>
     const t = r.target;
     spans.push({ start: r.start, end: r.end, link: { kind: "ref", key: `${t.book} ${t.chapter}:${t.verse}` } });
   }
-  if (b.type === "p") {
+  for (const l of b.links ?? []) spans.push({ start: l.start, end: l.end, link: { kind: "article", id: l.id } });
+  if (b.type === "p" && !b.links) {
     const refs = [...spans];
     for (const { start, end, term } of seeSpans(b.text, has)) {
       if (refs.some((s) => start < s.end && end > s.start)) continue;
@@ -127,26 +130,47 @@ export class DictionaryPanel extends ItemView {
     await this.go({ kind: "article", t });
   }
 
-  /** Look a term up: one hit opens the article, otherwise a candidates / none list. */
-  async showLookup(term: string): Promise<void> {
+  /** Look a term up in `prefer`, or in the first dictionary that has it: one hit opens the article, otherwise a list. */
+  async showLookup(term: string, prefer?: DictionaryId): Promise<void> {
     this.query = term;
-    const index = await this.plugin.store.dictIndex();
-    if (!index) return this.go({ kind: "empty" });
-    const r = lookup(index, term);
-    if (r.kind === "article") return this.showArticle({ id: r.id, block: await this.partBlock(index, r.id, term) });
-    if (r.kind === "candidates") return this.go({ kind: "candidates", term, ids: r.ids });
-    return this.go({ kind: "none", term, suggestions: r.suggestions });
+    const all = await this.indexes();
+    if (!all.length) return this.go({ kind: "empty" });
+    const suggestions: { dict: DictionaryId; id: string; title: string }[] = [];
+    for (const [dict, index] of prefer ? all.filter(([d]) => d === prefer) : all) {
+      const r = lookup(index, term);
+      if (r.kind !== "none") return this.showResult(dict, index, r, term);
+      suggestions.push(...r.suggestions.map((id) => ({ dict, id, title: index.articles[id]?.title ?? id })));
+    }
+    // a title two dictionaries share is suggested once: its article links to the other
+    const titles = new Set<string>();
+    return this.go({ kind: "none", term, suggestions: suggestions.filter(({ dict, title }) => {
+      const k = lookupKey(title);
+      if (dict !== all[0][0] && titles.has(k)) return false;
+      titles.add(k);
+      return true;
+    }) });
+  }
+
+  private async showResult(dict: DictionaryId, index: DictIndex, r: Exclude<LookupResult, { kind: "none" }>, term: string): Promise<void> {
+    if (r.kind === "article") return this.showArticle({ dict, id: r.id, block: await this.partBlock(dict, index, r.id, term) });
+    return this.go({ kind: "candidates", dict, term, ids: r.ids });
+  }
+
+  /** The dictionaries in this vault. */
+  private async indexes(): Promise<[DictionaryId, DictIndex][]> {
+    const got = await Promise.all(DICTIONARIES.map(async (id) => [id, await this.plugin.store.dictIndex(id)] as const));
+    return got.filter((x): x is [DictionaryId, DictIndex] => !!x[1]);
   }
 
   /** When the query is a part's own key ("First Isaiah"), the index of that part's heading block. */
-  private async partBlock(index: DictIndex, id: string, term: string): Promise<number | undefined> {
+  private async partBlock(dict: DictionaryId, index: DictIndex, id: string, term: string): Promise<number | undefined> {
     const parts = index.parts?.[id];
     const info = index.articles[id];
     if (!parts?.length || !info) return undefined;
     const qs = variants(lookupKey(term));
     const part = parts.find((p) => [lookupKey(p), lookupKey(`${info.title} ${p}`)].some((k) => qs.includes(k)));
     if (!part) return undefined;
-    const art = (await this.plugin.store.dictShard(info.shard))?.[id];
+    const art = (await this.plugin.store.dictShard(dict, info.shard))?.[id];
     const i = art?.blocks.findIndex((b) => b.type === "h" && b.level === 1 && b.text === part) ?? -1;
     return i >= 0 ? i : undefined;
   }
@@ -198,11 +222,13 @@ export class DictionaryPanel extends ItemView {
 
   private async build(out: HTMLElement): Promise<(() => void) | undefined> {
     this.addTop(out);
-    const index = await this.plugin.store.dictIndex();
+    const all = await this.indexes();
     const v = this.view;
-    if (!index) {
-      out.createDiv({ cls: "catena-vp-none", text: "No Bible dictionary imported" });
-      out.createEl("code", { cls: "catena-dict-cmd", text: IMPORT_CMD });
+    if (!all.length) {
+      out.createDiv({ cls: "catena-vp-none", text: "This vault has no Bible dictionary yet." });
+      if (!Platform.isDesktopApp) return void out.createDiv({ cls: "catena-vp-hint", text: "Add one on a computer, in Settings → Catena." });
+      const add = out.createEl("button", { cls: "mod-cta", text: `Add the ${DICTIONARY_NAMES.tyndale} (free)` });
+      add.onclick = () => this.plugin.addDictionary("tyndale", () => void this.render());
       return;
     }
     if (v.kind === "empty") {
@@ -210,21 +236,39 @@ export class DictionaryPanel extends ItemView {
     } else if (v.kind === "none") {
       out.createDiv({ cls: "catena-vp-none", text: `No article for '${v.term}'` });
       const list = out.createDiv({ cls: "catena-dict-suggestions" });
-      for (const id of v.suggestions) {
-        const a = list.createEl("a", { cls: "catena-dict-suggestion", text: index.articles[id]?.title ?? id, attr: { href: "#" } });
-        a.onclick = (e) => { e.preventDefault(); void this.showArticle({ id }).catch(console.error); };
+      for (const { dict, id, title } of v.suggestions) {
+        const a = list.createEl("a", { cls: "catena-dict-suggestion", text: title, attr: { href: "#" } });
+        a.onclick = (e) => { e.preventDefault(); void this.showArticle({ dict, id }).catch(console.error); };
         list.appendText(" ");
       }
-    } else if (v.kind === "candidates") {
-      await this.buildCandidates(out, index, v.ids);
     } else {
-      return this.buildArticle(out, index, v.t);
+      const dict = v.kind === "candidates" ? v.dict : v.t.dict;
+      const index = all.find(([d]) => d === dict)?.[1];
+      if (!index) return void out.createDiv({ cls: "catena-vp-none", text: "Could not find this article" });
+      const term = v.kind === "candidates" ? v.term : index.articles[v.t.id]?.title;
+      if (all.length > 1) this.buildSwitch(out, all, dict, term);
+      if (v.kind === "candidates") await this.buildCandidates(out, dict, index, v.ids);
+      else return this.buildArticle(out, index, v.t);
     }
   }
 
-  private async buildCandidates(out: HTMLElement, index: DictIndex, ids: string[]): Promise<void> {
+  /** Which dictionary this is, with a link to each other one that has the same term. */
+  private buildSwitch(out: HTMLElement, all: [DictionaryId, DictIndex][], dict: DictionaryId, term?: string): void {
+    const row = out.createDiv({ cls: "catena-dict-source" });
+    row.createSpan({ text: DICTIONARY_NAMES[dict] });
+    for (const [other, index] of all) {
+      if (other === dict || !term) continue;
+      const r = lookup(index, term);
+      if (r.kind === "none") continue;
+      row.appendText(" · ");
+      const a = row.createEl("a", { text: `Also in ${DICTIONARY_NAMES[other]}`, attr: { href: "#" } });
+      a.onclick = (e) => { e.preventDefault(); void this.showResult(other, index, r, term).catch(console.error); };
+    }
+  }
+
+  private async buildCandidates(out: HTMLElement, dict: DictionaryId, index: DictIndex, ids: string[]): Promise<void> {
     const shards = new Map<string, Promise<Record<string, DictArticle> | null>>();
-    const load = (s: string) => { if (!shards.has(s)) shards.set(s, this.plugin.store.dictShard(s)); return shards.get(s)!; };
+    const load = (s: string) => { if (!shards.has(s)) shards.set(s, this.plugin.store.dictShard(dict, s)); return shards.get(s)!; };
     for (const id of ids) {
       const info = index.articles[id];
       if (!info) continue;
@@ -236,13 +280,13 @@ export class DictionaryPanel extends ItemView {
       if (meta) head.createSpan({ cls: "catena-dict-muted", text: ` ${meta}` });
       const snippet = art?.blocks[0]?.text.slice(0, 120);
       if (snippet) row.createDiv({ cls: "catena-dict-snippet", text: snippet });
-      row.onclick = () => void this.showArticle({ id }).catch(console.error);
+      row.onclick = () => void this.showArticle({ dict, id }).catch(console.error);
     }
   }
 
   private async buildArticle(out: HTMLElement, index: DictIndex, t: DictTarget): Promise<(() => void) | undefined> {
     const info = index.articles[t.id];
-    const art = info ? (await this.plugin.store.dictShard(info.shard))?.[t.id] : undefined;
+    const art = info ? (await this.plugin.store.dictShard(t.dict, info.shard))?.[t.id] : undefined;
     if (!info || !art) {
       out.createDiv({ cls: "catena-vp-none", text: "Could not find this article" });
       return;
@@ -284,7 +328,7 @@ export class DictionaryPanel extends ItemView {
           // Tables come out of the print layout imperfectly, so they start folded under their caption.
           const d = body.createEl("details", { cls: "catena-dict-table" });
           blockEls[i] = d;
-          this.fill(d.createEl("summary"), segments(b, flash, has));
+          this.fill(d.createEl("summary"), segments(b, flash, has), t.dict);
           const table = d.createEl("table");
           for (const row of Array.isArray(b.rows) ? b.rows : []) {
             if (!Array.isArray(row)) continue;
@@ -296,7 +340,7 @@ export class DictionaryPanel extends ItemView {
         const tag = b.type === "h" ? ((b.level ?? 1) >= 2 ? "h5" : "h4") : "p";
         const el = body.createEl(tag);
         blockEls[i] = el;
-        this.fill(el, segments(b, flash, has));
+        this.fill(el, segments(b, flash, has), t.dict);
       });
     }
 
@@ -305,13 +349,13 @@ export class DictionaryPanel extends ItemView {
       d.createEl("summary", { text: `Bibliography (${art.bibliography.length})` });
       for (const item of art.bibliography) d.createDiv({ text: item });
     }
-    out.createDiv({ cls: "catena-wp-footer", text: FOOTER });
+    out.createDiv({ cls: "catena-wp-footer", text: FOOTERS[t.dict] });
 
     if (t.block === undefined) return;
     return () => { blockEls[t.block!]?.scrollIntoView?.({ block: "center" }); };
   }
 
-  private fill(el: HTMLElement, segs: Seg[]): void {
+  private fill(el: HTMLElement, segs: Seg[], dict: DictionaryId): void {
     for (const s of segs) {
       let host: HTMLElement = el;
       if (s.link) {
@@ -320,7 +364,7 @@ export class DictionaryPanel extends ItemView {
         a.onclick = (e) => {
           e.preventDefault();
           if (link.kind === "ref") dictActions.verse?.(this.plugin, link.key);
-          else void this.showLookup(link.term).catch(console.error);
+          else void (link.kind === "article" ? this.showArticle({ dict, id: link.id }) : this.showLookup(link.term, dict)).catch(console.error);
         };
         host = a;
       }

@@ -59,7 +59,6 @@ describe("store loaders", () => {
     "_system/dictionaries/abd/index.json": JSON.stringify(IDX),
     "_system/dictionaries/abd/articles/a.json": JSON.stringify({ x: {} }),
     "_system/dictionaries/abd/cites/1 Samuel.json": JSON.stringify({ "1 Samuel 1:1": [] }),
-    "_system/dictionaries/abd/manifest.json": JSON.stringify({ title: "ABD" }),
   };
   const nf = (p: string) => new Error("ENOENT " + p);
   const vio = {
@@ -71,11 +70,11 @@ describe("store loaders", () => {
   } as unknown as VaultIO;
   it("loads and returns null when absent", async () => {
     const s = new Store(vio);
-    expect((await s.dictIndex())?.redirects).toEqual({ abagtha: "mehuman" });
-    expect(await s.dictShard("a")).toEqual({ x: {} });
-    expect(await s.dictShard("zz")).toBeNull();
-    expect(await s.dictCites("1 Samuel")).toEqual({ "1 Samuel 1:1": [] });
-    expect(await s.dictCites("Romans")).toBeNull();
-    expect(await s.dictManifest()).toEqual({ title: "ABD" });
+    expect((await s.dictIndex("abd"))?.redirects).toEqual({ abagtha: "mehuman" });
+    expect(await s.dictShard("abd", "a")).toEqual({ x: {} });
+    expect(await s.dictShard("abd", "zz")).toBeNull();
+    expect(await s.dictCites("abd", "1 Samuel")).toEqual({ "1 Samuel 1:1": [] });
+    expect(await s.dictCites("abd", "Romans")).toBeNull();
+    expect(await s.dictIndex("tyndale")).toBeNull();
   });
 });

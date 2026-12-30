@@ -112,7 +112,8 @@ These are not part of this repository's code. Catena downloads them from the add
 - **Python** (Python Software Foundation License), from the Pyodide project or through uv: https://www.python.org
 - **lxml** (BSD 3-Clause; includes libxml2 and libxslt, MIT): https://lxml.de
 - **cssselect** (BSD 3-Clause): https://github.com/scrapy/cssselect
-- **pypdf** (BSD 3-Clause), only through uv: https://github.com/py-pdf/pypdf
+- **pypdf** (BSD 3-Clause), for the Anchor Bible Dictionary or through uv: https://github.com/py-pdf/pypdf
 - **Berean Standard Bible**, public domain: https://berean.bible
 - **Greek New Testament (TAGNT)** by STEP Bible, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): https://www.stepbible.org. Catena converts it to its own file format.
 - **Abbott-Smith's Manual Greek Lexicon of the New Testament** (1922) as edited by STEPBible.org at Tyndale House Cambridge (TBESG), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): https://STEPBible.github.io/STEPBible-Data. Catena converts it to its own file format, keeps the entries for New Testament words, and adapts their layout and verse references.
+- **Tyndale Open Bible Dictionary**, © 2023 Tyndale House Publishers, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): http://www.tyndaleopenresources.com. Catena converts it to its own file format, adapts its layout and links, and leaves out the maps, pictures and text styles. The converted dictionary in a vault stays under CC BY-SA 4.0.

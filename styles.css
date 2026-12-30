@@ -225,7 +225,7 @@
 .catena-dict-outline { margin: 6px 0; font-size: 0.9em; }
 .catena-dict-body h4, .catena-dict-body h5 { margin: 10px 0 4px; }
 .catena-dict-ref, .catena-dict-see { cursor: pointer; }
-.catena-dict-cmd { display: block; margin-top: 6px; user-select: all; white-space: pre-wrap; }
+.catena-dict-source { color: var(--text-muted); font-size: 0.85em; margin-bottom: 4px; }
 .catena-dict-candidate { padding: 6px 4px; border-bottom: 1px solid var(--background-modifier-border); cursor: pointer; }
 .catena-dict-candidate:hover { background: var(--background-modifier-hover); }
 .catena-dict-cand-title { font-weight: var(--font-semibold); }

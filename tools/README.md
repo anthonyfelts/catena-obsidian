@@ -40,6 +40,7 @@ Run as `.venv/bin/python -m catena_tools <command>`; `<command> --help` lists th
 | `import-greek-nt <TAGNT files>... [--translation <id>]` | Import the TAGNT files as NA28 chapter and lemma data, following the verse numbers of the default Bible or the one given. |
 | `import-lexicon <file> [--lexicon bdag\|abbott-smith]` | Import the BDAG HTML file (default), or Abbott-Smith from STEPBible's TBESG file. Run `import-greek-nt` first: its lemmas are used for matching. |
 | `import-dictionary <pdf> --id <id> --title <title>` | Import the Anchor Bible Dictionary (see below). |
+| `import-tyndale-dictionary <zip>` | Import the Tyndale Open Bible Dictionary from the zip file on https://tyndaleopenresources.com. |
 | `verify` | Check that sources, EPUB copies and generated text are unmodified. |
 | `export-koreader <out-dir> [--translation nasb2020]` | Export the Bible text, canon, books and refs as Lua for the KOReader plugin. |
 | `export-canon <out-file>` | Export the book canon for the Obsidian plugin. |
@@ -80,7 +81,7 @@ The same source always gives the same file. An unknown USFM marker stops the bui
 .venv/bin/python -m catena_tools import-dictionary "<library>/dictionaries/The Anchor Bible Dictionary (David Noel Freedman).pdf" --id abd --title "Anchor Bible Dictionary"
 ```
 
-Writes articles, a lookup index and per-book verse cites (`cites/<Book>.json`) under `_system/dictionaries/<id>/`; `verify` checks the PDF.
+Writes articles, a lookup index and per-book verse cites (`cites/<Book>.json`) under `_system/dictionaries/<id>/`; `verify` checks the PDF. The plugin reads the ids `abd` and `tyndale`.
 
 ## Tests
 

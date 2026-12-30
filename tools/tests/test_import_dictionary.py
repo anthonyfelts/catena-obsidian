@@ -244,3 +244,28 @@ def test_table_block_written_with_rows(vault, project_root, tmp_path):
     t = art["blocks"][1]
     assert t["type"] == "table" and t["text"] == "Table 1. The Kings" and t["rows"] == [["Saul", "40"], ["David", "40"]]
     assert "rows" not in art["blocks"][0]
+
+
+def _blank_pdf(path, pages):
+    from pypdf import PdfWriter
+    w = PdfWriter()
+    for _ in range(pages):
+        w.add_blank_page(72, 72)
+    w.write(path)
+    return path
+
+
+def test_another_pdf_is_refused_without_reading_it_all(tmp_path, vault, capsys):
+    pdf = _blank_pdf(tmp_path / "x.pdf", 230)
+    assert len(extract_pages(pdf)) == 200
+    assert main(["import-dictionary", str(pdf), "--id", "abd", "--title", "A", "--vault", str(vault)]) == 1
+    assert "not the Anchor Bible Dictionary PDF" in capsys.readouterr().err
+    pdf.write_bytes(b"not a pdf")
+    assert main(["import-dictionary", str(pdf), "--id", "abd", "--title", "A", "--vault", str(vault)]) == 1
+    assert "can't be read" in capsys.readouterr().err
+
+
+def test_temporary_file_is_recorded_by_name(tmp_path, project_root, vault):
+    import_dictionary(vault, project_root, _pdf(tmp_path), "abd", "ABD", pages=PAGES, no_original=True)
+    m = json.loads((vault / "_system/dictionaries/abd/manifest.json").read_text())
+    assert [list(s) for s in m["sources"]] == [["name", "sha256"]]

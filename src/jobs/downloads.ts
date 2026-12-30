@@ -26,6 +26,10 @@ export const GREEK_FILES: Asset[] = [
 
 export const ABBOTT_SMITH: Asset = { name: "tbesg.txt", label: "Abbott-Smith lexicon", url: `${STEP_DATA}/Lexicons/TBESG%20-%20Translators%20Brief%20lexicon%20of%20Extended%20Strongs%20for%20Greek%20-%20STEPBible.org%20CC%20BY.txt`, size: 4736983, sha256: "734a5b64a1152f67604bf09d32f15c0ba537151961752fcf168087b41b4d93ea" };
 
+export const TYNDALE: Asset = { name: "tobd.zip", label: "Tyndale Open Bible Dictionary", url: "https://tyndaleopenresources.com/wp-content/themes/tyndale-openresources/files/TyndaleOpenBibleDictionary.zip", size: 24103432, sha256: "10758ea00dbea7540f9337e43e59c8e4000295c1261e3426bab6f31c31dcff5b" };
+/** Reads PDFs; only the Anchor Bible Dictionary needs it. The version in tools/requirements.txt. */
+export const PYPDF: Asset = { name: "pypdf-7.3.1-py3-none-any.whl", label: "PDF reader", url: "https://files.pythonhosted.org/packages/0c/27/855f823c6d03844599493065fe6128070150f623bd009eb1cb6c5aa9f7b3/pypdf-7.3.1-py3-none-any.whl", size: 437077, sha256: "2068a8b29c28e498eb1c1fe531c53ef8f9be323252cb42fb9b3d1d3190ea91c3" };
+
 export interface DownloadFiles {
   exists(path: string): Promise<boolean>;
   readBinary(path: string): Promise<ArrayBuffer>;

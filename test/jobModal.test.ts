@@ -9,7 +9,7 @@ vi.mock("obsidian", () => {
     return e;
   };
   return {
-    Notice: class {},
+    ItemView: class {}, Notice: class {},
     MarkdownView: class {},
     Platform: {},
     normalizePath: (p: string) => p,

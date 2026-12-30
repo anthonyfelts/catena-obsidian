@@ -54,5 +54,5 @@ To connect any other note to a verse, link to it, like this: [[John 3#^v16|John 
 
 ## Add more
 
-**Add a book** imports a commentary or other book from an EPUB. Bibles, books and reading options are in Settings → Catena.
+**Add a book** imports a commentary or other book from an EPUB. Bibles, books, a free Bible dictionary and reading options are in Settings → Catena.
 `;

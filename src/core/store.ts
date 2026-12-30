@@ -3,7 +3,7 @@ import type {
   VerseEntry, VerseMap, XrefsFile,
 } from "./types";
 import type { BdagEntry, BdagIndex, GreekChapter, LemmaInfo, LexiconId } from "./greek";
-import type { DictArticle, DictCite, DictIndex } from "./dictionary";
+import type { DictArticle, DictCite, DictIndex, DictionaryId } from "./dictionary";
 import type { SectionsFile } from "./commentary";
 import { FM_RE, KINDLE_RE, NOTES_RE } from "./noteStructure";
 
@@ -204,20 +204,16 @@ export class Store {
     return this.jsonOrNull<Record<string, BdagEntry[]>>(`_system/lexicons/${id}/entries/${shard}.json`);
   }
 
-  dictIndex(): Promise<DictIndex | null> {
-    return this.jsonOrNull<DictIndex>("_system/dictionaries/abd/index.json");
+  dictIndex(id: DictionaryId): Promise<DictIndex | null> {
+    return this.jsonOrNull<DictIndex>(`_system/dictionaries/${id}/index.json`);
   }
 
-  dictShard(shard: string): Promise<Record<string, DictArticle> | null> {
-    return this.jsonOrNull<Record<string, DictArticle>>(`_system/dictionaries/abd/articles/${shard}.json`);
+  dictShard(id: DictionaryId, shard: string): Promise<Record<string, DictArticle> | null> {
+    return this.jsonOrNull<Record<string, DictArticle>>(`_system/dictionaries/${id}/articles/${shard}.json`);
   }
 
-  dictCites(book: string): Promise<Record<string, DictCite[]> | null> {
-    return this.jsonOrNull<Record<string, DictCite[]>>(`_system/dictionaries/abd/cites/${book}.json`);
-  }
-
-  dictManifest(): Promise<{ title: string } | null> {
-    return this.jsonOrNull<{ title: string }>("_system/dictionaries/abd/manifest.json");
+  dictCites(id: DictionaryId, book: string): Promise<Record<string, DictCite[]> | null> {
+    return this.jsonOrNull<Record<string, DictCite[]>>(`_system/dictionaries/${id}/cites/${book}.json`);
   }
 
   private async mergeAcrossBibles<F, V>(

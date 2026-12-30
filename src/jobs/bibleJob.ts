@@ -113,14 +113,15 @@ export async function getAssets(downloads: Downloads, assets: Asset[], hooks: Jo
   return out;
 }
 
-const runtimeOf = (got: Map<string, ArrayBuffer>): Runtime => ({
+const runtimeOf = (got: Map<string, ArrayBuffer>, wheels = WHEELS): Runtime => ({
   files: Object.fromEntries(RUNTIME_FILES.map((a) => [a.name, got.get(a.name)!])),
-  wheels: WHEELS.map((a) => got.get(a.name)!),
+  wheels: wheels.map((a) => got.get(a.name)!),
 });
 
-export async function getRuntime({ downloads, builtIn }: Deps, hooks: JobHooks): Promise<Runtime | undefined> {
+export async function getRuntime({ downloads, builtIn }: Deps, hooks: JobHooks, extra: Asset[] = []): Promise<Runtime | undefined> {
   if (!builtIn) return undefined;
-  return runtimeOf(await getAssets(downloads, [...RUNTIME_FILES, ...WHEELS], hooks));
+  const wheels = [...WHEELS, ...extra];
+  return runtimeOf(await getAssets(downloads, [...RUNTIME_FILES, ...wheels], hooks), wheels);
 }
 
 /** The plan's Bible as an id already in this vault, when it is one. */
@@ -208,7 +209,7 @@ export async function runBibleJob(deps: Deps, plan: BiblePlan, hooks: Hooks): Pr
 }
 
 /** The plan that finishes an interrupted import, or null when its EPUB never reached the vault. */
-export async function resumePlan(io: ImportIO, p: Exclude<PendingImport, { book: string } | { lexicon: string }>): Promise<BiblePlan | null> {
+export async function resumePlan(io: ImportIO, p: Exclude<PendingImport, { book: string } | { lexicon: string } | { dictionary: string }>): Promise<BiblePlan | null> {
   const id = "bible" in p ? p.bible : p.translation;
   const rest = "bible" in p ? { greek: p.greek } : { greek: false, addOnly: true };
   if (await io.exists(`_system/epubs/${id}.epub`)) return { bible: { kind: "imported", id }, ...rest };

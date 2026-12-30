@@ -122,7 +122,7 @@ export class SetupModal extends JobModal {
 
   protected async resume(): Promise<void> {
     const p = this.plugin.pendingImport;
-    if (p && ("book" in p || "lexicon" in p)) return super.resume();
+    if (p && ("book" in p || "lexicon" in p || "dictionary" in p)) return super.resume();
     const plan = p && (await resumePlan(this.plugin.io, p));
     if (plan) return this.startBible(plan, true);
     this.choice = "epub";

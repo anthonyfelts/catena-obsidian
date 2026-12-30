@@ -44,6 +44,15 @@ Clicking a Greek word opens its lexicon entry in the Word panel. With the Greek 
 
 With both, BDAG is shown first and Abbott-Smith is folded below it.
 
+### Bible dictionaries
+
+Settings > *Bible dictionary* offers what is missing:
+
+- *Add Tyndale*: the *Tyndale Open Bible Dictionary*, 6,010 articles by Tyndale House Publishers (CC BY-SA 4.0), downloaded from [their site](https://tyndaleopenresources.com) (24 MB). Maps and pictures are not included.
+- *Add Anchor*: the *Anchor Bible Dictionary* from your own licensed copy, as one PDF with the article index at the front. It is never uploaded. Reading its 9,900 pages takes several minutes.
+
+With both, Anchor's article is shown first, with a link to Tyndale's on the same subject.
+
 ### Add, edit and remove books
 
 *Add a book* (a command, and in Settings; computers only) imports a commentary or other book from an EPUB without copy protection. Choose what it is: a commentary on one Bible book, a commentary on several, or another book. Catena doesn't guess. The EPUB is copied into the vault. If the file is a Bible, Catena offers to add it as another translation.
@@ -114,13 +123,13 @@ KOReader colour -> Catena colour: yellow, gray -> yellow; orange -> orange; gree
 
 ## Bible dictionary
 
-Import the Anchor Bible Dictionary from your own licensed PDF with `cd tools && .venv/bin/python -m catena_tools import-dictionary "<library>/dictionaries/<file>.pdf" --id abd --title "Anchor Bible Dictionary"` (never bundled; the plugin writes nothing to the vault). Look things up with the command *Catena: Open Bible dictionary* (type a term, Enter), by selecting text in the reader or a note and choosing *Look up in Bible dictionary* (or the command *Look up selection in Bible dictionary*), and from a verse's *Cited in* list. Verse references in articles open the verse panel; "See …" cross-references open the target article; the back arrow returns to the previous view.
+Add one in Settings (above), or import the Anchor Bible Dictionary from your own licensed PDF with `cd tools && .venv/bin/python -m catena_tools import-dictionary "<library>/dictionaries/<file>.pdf" --id abd --title "Anchor Bible Dictionary"` (never bundled) and the Tyndale Open Bible Dictionary with `import-tyndale-dictionary <zip>`. Look things up with the command *Catena: Open Bible dictionary* (type a term, Enter), by selecting text in the reader or a note and choosing *Look up in Bible dictionary* (or the command *Look up selection in Bible dictionary*), and from a verse's *Cited in* list. Verse references in articles open the verse panel; "See …" cross-references open the target article; the back arrow returns to the previous view.
 
 Tables in articles (e.g. Chronology, Jericho) start folded under their caption; click the caption to open them. Re-run import-dictionary after updating the tools to pick up table and outline fixes.
 
 Click a source's header in *Cited in* to fold it; Catena remembers it, so that source stays folded on every verse (verse panel and study pages) until you unfold it.
 
-The Anchor Bible Dictionary, ed. David Noel Freedman (Doubleday, 1992).
+The Anchor Bible Dictionary, ed. David Noel Freedman (Doubleday, 1992). The Tyndale Open Bible Dictionary, © 2023 Tyndale House Publishers, CC BY-SA 4.0.
 
 ## License
 

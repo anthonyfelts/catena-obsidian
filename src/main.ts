@@ -23,6 +23,8 @@ import type { BiblePlan } from "./jobs/bibleJob";
 import { importMethod, type ImportMethod, installedUv, setImportMethod, setUvPath, uvPath } from "./jobs/setup";
 import type { LexiconId } from "./core/greek";
 import { openAddLexicon } from "./ui/LexiconModal";
+import type { DictionaryId } from "./core/dictionary";
+import { openAddDictionary } from "./ui/DictionaryModal";
 import { currentKind } from "./jobs/bookJob";
 import { parsePending, type PendingImport } from "./jobs/pending";
 import { openAddBook, openEditBook, openRemove } from "./ui/BookModals";
@@ -277,6 +279,10 @@ export default class CatenaPlugin extends Plugin {
 
   addLexicon(id: LexiconId, onDone?: () => void): void {
     openAddLexicon(this, id, onDone);
+  }
+
+  addDictionary(id: DictionaryId, onDone?: () => void): void {
+    openAddDictionary(this, id, onDone);
   }
 
   addBook(onDone?: () => void): void {

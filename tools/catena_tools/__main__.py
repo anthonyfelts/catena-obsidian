@@ -158,12 +158,28 @@ def _import_lexicon(args) -> int:
     return 0
 
 
+def _import_tyndale(args) -> int:
+    from .tyndale import import_tyndale
+
+    vault, root = _roots(args)
+    try:
+        rep = import_tyndale(vault, root, Path(args.zip), args.no_original)
+    except (OSError, ValueError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(f"articles: {rep.articles}")
+    print(f"links: {rep.links}")
+    print(f"cites: {rep.cites}")
+    print(f"invalid: {rep.invalid}")
+    return 0
+
+
 def _import_dictionary(args) -> int:
     from .import_dictionary import import_dictionary
 
     vault, root = _roots(args)
     try:
-        rep = import_dictionary(vault, root, Path(args.pdf), args.id, args.title)
+        rep = import_dictionary(vault, root, Path(args.pdf), args.id, args.title, no_original=args.no_original)
     except (OSError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -299,6 +315,11 @@ def main(argv=None) -> int:
     dc.add_argument("--id", required=True)
     dc.add_argument("--title", required=True)
     dc.add_argument("--vault")
+    dc.add_argument("--no-original", action="store_true", help="the file is temporary: don't record where it is")
+    td = sub.add_parser("import-tyndale-dictionary", help="import the Tyndale Open Bible Dictionary (its zip file)")
+    td.add_argument("zip")
+    td.add_argument("--vault")
+    td.add_argument("--no-original", action="store_true", help="the file is temporary: don't record where it is")
     vf = sub.add_parser("verify", help="verify sources, EPUB copies and generated text are unmodified")
     vf.add_argument("--vault")
     ec = sub.add_parser("export-canon", help="export the book canon for the Obsidian plugin")
@@ -336,6 +357,8 @@ def _run(args) -> int:
         return _import_greek_nt(args)
     if args.command == "import-lexicon":
         return _import_lexicon(args)
+    if args.command == "import-tyndale-dictionary":
+        return _import_tyndale(args)
     if args.command == "import-dictionary":
         return _import_dictionary(args)
     if args.command == "build-bsb":

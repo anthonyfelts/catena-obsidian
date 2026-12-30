@@ -1,7 +1,15 @@
 /** Bible dictionary types and lookup (mirrors Python `catena_tools.dictionary` lookup_key). */
+
+/** The dictionaries Catena can import, in the order they are searched. */
+export const DICTIONARIES = ["abd", "tyndale"] as const;
+export type DictionaryId = (typeof DICTIONARIES)[number];
+export const DICTIONARY_NAMES: Record<DictionaryId, string> = {
+  abd: "Anchor Bible Dictionary",
+  tyndale: "Tyndale Open Bible Dictionary",
+};
 export type DictRef = { start: number; end: number; label: string; target: { book: string; chapter: number; verse: number; chapter_end?: number; verse_end?: number } };
 /** "table" blocks carry a caption in `text` and cells in `rows` (split from the print layout; may be ragged). */
-export type DictBlock = { type: "h" | "p" | "table"; text: string; level?: number; refs?: DictRef[]; rows?: string[][] };
+export type DictBlock = { type: "h" | "p" | "table"; text: string; level?: number; refs?: DictRef[]; /** Links to other articles, where the source has them. */ links?: { start: number; end: number; id: string }[]; rows?: string[][] };
 export type DictArticle = { title: string; category: string | null; authors: string[]; outline: string[]; blocks: DictBlock[]; bibliography: string[]; stub: boolean; parts: string[] };
 export type DictArticleInfo = { title: string; category: string | null; number: string | null; authors: string[]; shard: string; stub: boolean };
 export type DictIndex = { articles: Record<string, DictArticleInfo>; keys: Record<string, string[]>; redirects?: Record<string, string>; parts: Record<string, string[]> };

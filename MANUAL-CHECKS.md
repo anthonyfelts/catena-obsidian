@@ -96,7 +96,9 @@
 - Before import, the panel says "Greek data not imported — run import-greek-nt" / "BDAG not imported — run import-lexicon".
 
 ## Bible dictionary
-- Before import, *Open Bible dictionary* says "No Bible dictionary imported" and shows the import command.
+- Without a dictionary, *Open Bible dictionary* offers the free Tyndale dictionary; the button adds it and the panel is ready.
+- Settings → *Add Anchor* → a wrong PDF is refused within seconds and nothing changes; the right one is added (several minutes) and Tyndale is unchanged.
+- With both, look up "Aaron" → Anchor's article, with *Also in Tyndale Open Bible Dictionary*; that link opens Tyndale's. A verse's *Cited in* has a group for each.
 - Select "Apollos" in an Acts 18 reader passage → *Look up in Bible dictionary* opens the APOLLOS article (title, category, authors, outline, collapsed Bibliography, footer).
 - Write "Day of Atonement" in a note, select it, run *Look up selection in Bible dictionary* → the article opens.
 - Look up "Mary" → a candidates list (title, category, number, first 120 characters); clicking a row opens it; the back arrow returns to the list. A term with no match shows "No article for '…'" with suggestions.

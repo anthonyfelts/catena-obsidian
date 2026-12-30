@@ -8,13 +8,14 @@ from pathlib import Path
 
 from .dictionary_index import IndexEntry, lookup_key, lookup_keys, parse_index
 from .dictionary_split import Article, split_articles
-from .epub import file_sha256
 from .import_book import _load_versemap, _verses
-from .manifest import import_stamp, relative_path, write_json_atomic
+from .manifest import import_stamp, source_record, write_json_atomic
+from .progress import report
 from .refs import RefContext, detect
 
 _SNIPPET = 80
 _INDEX_HEAD = "ABD Article Index"
+_INDEX_WITHIN = 200  # pages; it starts on the second
 _AUTHOR_HEAD = "ABD Author Index"
 _BODY_START = re.compile(r"^[A-Z][A-Z’'\-, ]*[A-Z] (?:\((?:PERSON|PLACE)\)|\[)", re.M)
 _ENG = re.compile(r".{0,3}?\(Eng\s+(?:(\d{1,3}):(\d{1,3})|(\d{1,3}))")
@@ -36,13 +37,25 @@ class DictReport:
 
 def extract_pages(pdf: Path) -> list[str]:
     from pypdf import PdfReader
-    return [p.extract_text() or "" for p in PdfReader(str(pdf)).pages]
+    from pypdf.errors import PyPdfError
+    out: list[str] = []
+    try:
+        pages = PdfReader(str(pdf)).pages
+        for i, p in enumerate(pages):
+            if i % 10 == 0:
+                report("Reading the PDF", i, len(pages))
+            if i == _INDEX_WITHIN and not any(t.strip().startswith(_INDEX_HEAD) for t in out):
+                break  # a wrong file is refused without reading all of it
+            out.append(p.extract_text() or "")
+    except PyPdfError as e:
+        raise ValueError(f"this PDF can't be read ({e})") from e
+    return out
 
 
 def find_sections(pages: list[str]) -> tuple[list[str], list[str]]:
     idx_pages = [i for i, p in enumerate(pages) if p.strip().startswith(_INDEX_HEAD)]
     if not idx_pages:
-        raise ValueError("no 'ABD Article Index' pages found")
+        raise ValueError("this is not the Anchor Bible Dictionary PDF Catena knows: it has no 'ABD Article Index' pages")
     lines: list[str] = []
     for i in idx_pages:
         lines.extend(pages[i].split("\n"))
@@ -198,13 +211,75 @@ def resolve_redirects(index: list[IndexEntry], keys: dict[str, list[str]], artic
     return [e.title for e in pending]
 
 
+class DictionaryWriter:
+    """Collects articles, and writes them with their index and the verses they cite."""
+
+    def __init__(self, books: dict, keys: dict[str, list[str]] | None = None):
+        self.books = books
+        self.keys = {} if keys is None else keys
+        self.cite_count = 0
+        self._index: dict[str, dict] = {}
+        self._parts: dict[str, list[str]] = {}
+        self._shards: dict[str, dict] = {}
+        self._cites: dict[str, dict[str, list[dict]]] = {}
+
+    def add(self, aid: str, *, title: str, blocks: list[dict], category: str | None = None, number: str | None = None,
+            authors: list[str] = [], outline: list[str] = [], bibliography: list[str] = [], stub: bool = False,
+            parts: list[str] = []) -> None:
+        """A block's refs may have "cites": the ranges they cite, when not just their target."""
+        shard = _shard(title)
+        self._index[aid] = {"title": title, "category": category, "number": number, "authors": authors,
+                            "parent": None, "shard": shard, "stub": stub}
+        if parts:
+            self._parts[aid] = list(parts)
+        out = []
+        part: str | None = None
+        seen: set[tuple[int, str]] = set()
+        for bi, b in enumerate(blocks):
+            if b["type"] == "h" and b.get("level") == 1 and b["text"] in parts:
+                part = b["text"]
+            label = title if part is None else f"{title}: {part}"
+            for r in b.get("refs", []):
+                for target in r.get("cites", [r["target"]]):
+                    for ch, v in _verses(self.books, target):
+                        key = f'{target["book"]} {ch}:{v}'
+                        if (bi, key) in seen:
+                            continue
+                        seen.add((bi, key))
+                        lo, hi = max(0, r["start"] - _SNIPPET), r["end"] + _SNIPPET
+                        self._cites.setdefault(target["book"], {}).setdefault(key, []).append({
+                            "id": aid, "block": bi, "start": r["start"], "end": r["end"],
+                            "label": label, "snippet": b["text"][lo:hi]})
+                        self.cite_count += 1
+            if "refs" in b:
+                b = b | {"refs": [{k: x for k, x in r.items() if k != "cites"} | {"target": _strip_ends(r["target"])}
+                                  for r in b["refs"]]}
+            out.append(b)
+        self._shards.setdefault(shard, {})[aid] = {
+            "title": title, "category": category, "authors": authors, "outline": outline,
+            "blocks": out, "bibliography": bibliography, "stub": stub, "parts": parts}
+
+    def write(self, base: Path, manifest: dict) -> None:
+        shutil.rmtree(base / "articles", ignore_errors=True)
+        shutil.rmtree(base / "cites", ignore_errors=True)
+        (base / "cites.json").unlink(missing_ok=True)
+        for name, data in self._shards.items():
+            write_json_atomic(base / "articles" / f"{name}.json", data)
+        write_json_atomic(base / "index.json", {"articles": self._index, "keys": self.keys,
+                                                "redirects": {}, "parts": self._parts})
+        for book, data in self._cites.items():
+            write_json_atomic(base / "cites" / f"{book}.json", data)
+        write_json_atomic(base / "manifest.json", {**manifest, "articles": len(self._index), **import_stamp()})
+
+
 def import_dictionary(vault: Path, project_root: Path, pdf: Path, dict_id: str, title: str,
-                      pages: list[str] | None = None) -> DictReport:
+                      pages: list[str] | None = None, no_original: bool = False) -> DictReport:
     vault, project_root, pdf = Path(vault), Path(project_root), Path(pdf)
     books = _load_versemap(vault)
     if pages is None:
         pages = extract_pages(pdf)
     idx_lines, body = find_sections(pages)
+    report("Finding the articles", 0, 0)
     index = parse_index(idx_lines)
     res = split_articles(body, index)
 
@@ -227,22 +302,10 @@ def import_dictionary(vault: Path, project_root: Path, pdf: Path, dict_id: str, 
 
     unresolved = resolve_redirects(index, keys, res.articles)
 
-    index_articles: dict[str, dict] = {}
-    parts: dict[str, list[str]] = {}
-    shards: dict[str, dict] = {}
-    cites: dict[str, list[dict]] = {}
+    writer = DictionaryWriter(books, keys)
     for a in res.articles:
-        index_articles[a.id] = {"title": a.title, "category": a.category, "number": a.number,
-                                "authors": a.authors, "parent": None, "shard": _shard(a.title),
-                                "stub": a.stub}
-        if a.parts:
-            parts[a.id] = list(a.parts)
         blocks = []
-        part: str | None = None
-        seen: set[tuple[int, str]] = set()
-        for bi, b in enumerate(a.blocks):
-            if b.type == "h" and b.level == 1 and b.text in a.parts:
-                part = b.text
+        for b in a.blocks:
             d: dict = {"type": b.type, "text": b.text}
             if b.level is not None:
                 d["level"] = b.level
@@ -250,43 +313,13 @@ def import_dictionary(vault: Path, project_root: Path, pdf: Path, dict_id: str, 
                 d["rows"] = b.rows
             refs = block_refs(b.text, ctx)
             if refs:
-                d["refs"] = [r | {"target": _strip_ends(r["target"])} for r in refs]
+                d["refs"] = refs
             blocks.append(d)
-            label = a.title if part is None else f"{a.title}: {part}"
-            for r in refs:
-                for ch, v in _verses(books, r["target"]):
-                    key = f'{r["target"]["book"]} {ch}:{v}'
-                    if (bi, key) in seen:
-                        continue
-                    seen.add((bi, key))
-                    lo, hi = max(0, r["start"] - _SNIPPET), r["end"] + _SNIPPET
-                    cites.setdefault(key, []).append({
-                        "id": a.id, "block": bi, "start": r["start"], "end": r["end"],
-                        "label": label, "snippet": b.text[lo:hi]})
-        shards.setdefault(_shard(a.title), {})[a.id] = {
-            "title": a.title, "category": a.category, "authors": a.authors, "outline": a.outline,
-            "blocks": blocks, "bibliography": a.bibliography, "stub": a.stub, "parts": a.parts}
-
-    base = vault / "_system" / "dictionaries" / dict_id
-    shutil.rmtree(base / "articles", ignore_errors=True)
-    shutil.rmtree(base / "cites", ignore_errors=True)
-    (base / "cites.json").unlink(missing_ok=True)
-    for name, data in shards.items():
-        write_json_atomic(base / "articles" / f"{name}.json", data)
-    write_json_atomic(base / "index.json", {"articles": index_articles, "keys": keys,
-                                            "redirects": {}, "parts": parts})
-    by_book: dict[str, dict[str, list[dict]]] = {}
-    for key, lst in cites.items():
-        by_book.setdefault(key.rsplit(" ", 1)[0], {})[key] = lst
-    for book, data in by_book.items():
-        write_json_atomic(base / "cites" / f"{book}.json", data)
-    write_json_atomic(base / "manifest.json", {
-        "title": title,
-        "sources": [{"path": relative_path(pdf, project_root), "sha256": file_sha256(pdf)}],
-        "articles": len(res.articles),
-        **import_stamp(),
-    })
+        writer.add(a.id, title=a.title, category=a.category, number=a.number, authors=a.authors, outline=a.outline,
+                   blocks=blocks, bibliography=a.bibliography, stub=a.stub, parts=a.parts)
+    writer.write(vault / "_system" / "dictionaries" / dict_id,
+                 {"title": title, "sources": [source_record(pdf, project_root, no_original)]})
     indexed = sum(1 for e in index if not e.redirect and not e.parent)
     stubs = [e.title for e in res.unmatched]
     return DictReport(indexed, indexed - len(stubs), stubs, res.orphans, sum(1 for e in index if e.redirect),
-                      unresolved, sum(len(v) for v in cites.values()), invalid)
+                      unresolved, writer.cite_count, invalid)

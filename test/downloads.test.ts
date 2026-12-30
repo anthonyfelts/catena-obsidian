@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { BSB_EPUB, Downloads, GREEK_FILES, RUNTIME_FILES, WHEELS, type Asset, type Fetch } from "../src/jobs/downloads";
+import { ABBOTT_SMITH, BSB_EPUB, Downloads, GREEK_FILES, PYPDF, RUNTIME_FILES, TYNDALE, WHEELS, type Asset, type Fetch } from "../src/jobs/downloads";
 import { sha256Hex } from "../src/core/verify";
 import { bytes, memImportIO } from "./stubs/memImportIO";
 
@@ -54,7 +54,7 @@ describe("Downloads", () => {
     await expect(p).rejects.toThrow("Cancelled");
   });
   it("every address is https and has a size and checksum", () => {
-    for (const a of [...RUNTIME_FILES, ...WHEELS, ...GREEK_FILES, BSB_EPUB]) {
+    for (const a of [...RUNTIME_FILES, ...WHEELS, ...GREEK_FILES, BSB_EPUB, ABBOTT_SMITH, TYNDALE, PYPDF]) {
       expect(a.url).toMatch(/^https:\/\//);
       expect(a.size).toBeGreaterThan(0);
       expect(a.sha256).toMatch(/^[0-9a-f]{64}$/);
