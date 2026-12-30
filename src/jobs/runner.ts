@@ -7,7 +7,7 @@ export type JobResult = { ok: boolean; steps: StepResult[]; written: string[]; d
 export type JobInput = { files: Map<string, ArrayBuffer>; commands: Command[] };
 export type JobOutput = { result: JobResult; files: Map<string, Uint8Array> };
 export type Progress = (step: string, done: number, total: number) => void;
-export type RunImporter = (input: JobInput, opts: { runtime: Runtime; onProgress?: Progress; signal?: AbortSignal }) => Promise<JobOutput>;
+export type RunImporter = (input: JobInput, opts: { /** Only for the built-in method. */ runtime?: Runtime; onProgress?: Progress; signal?: AbortSignal }) => Promise<JobOutput>;
 
 export type Runtime = {
   /** Pyodide's data files by name. */
@@ -53,6 +53,7 @@ export function orCancelled<T>(p: Promise<T>, signal?: AbortSignal): Promise<T> 
 export function workerRunner(makeWorker: () => Worker, importer: Record<string, string>): RunImporter {
   return async (input, { runtime, onProgress, signal }) => {
     throwIfCancelled(signal);
+    if (!runtime) throw new Error("the Python runtime was not downloaded");
     const worker = makeWorker();
     try {
       return await orCancelled(new Promise<JobOutput>((resolve, reject) => {

@@ -44,6 +44,8 @@ export type Deps = {
   writer: ImportWriter;
   downloads: Downloads;
   run: RunImporter;
+  /** `run` is Python inside Obsidian and needs its runtime downloaded. */
+  builtIn: boolean;
   savePending(p: PendingImport | null): Promise<void>;
 };
 
@@ -53,8 +55,8 @@ const GREEK_MANIFEST = "_system/greek/tagnt/manifest.json";
 const json = <T>(b: ArrayBuffer | Uint8Array | undefined): T | null => (b ? JSON.parse(new TextDecoder().decode(b)) as T : null);
 
 /** What a plan has to download, before looking at what is already kept. */
-export function neededAssets(bible: BibleChoice["kind"], greek: boolean): Asset[] {
-  return [...RUNTIME_FILES, ...WHEELS, ...(bible === "bsb" ? [BSB_EPUB] : []), ...(greek ? GREEK_FILES : [])];
+export function neededAssets(bible: BibleChoice["kind"], greek: boolean, builtIn: boolean): Asset[] {
+  return [...(builtIn ? [...RUNTIME_FILES, ...WHEELS] : []), ...(bible === "bsb" ? [BSB_EPUB] : []), ...(greek ? GREEK_FILES : [])];
 }
 
 /** Verses `before` has text for and `after` does not, like "Mark 11:26". */
@@ -114,7 +116,8 @@ const runtimeOf = (got: Map<string, ArrayBuffer>): Runtime => ({
   wheels: WHEELS.map((a) => got.get(a.name)!),
 });
 
-export async function getRuntime(downloads: Downloads, hooks: JobHooks): Promise<Runtime> {
+export async function getRuntime({ downloads, builtIn }: Deps, hooks: JobHooks): Promise<Runtime | undefined> {
+  if (!builtIn) return undefined;
   return runtimeOf(await getAssets(downloads, [...RUNTIME_FILES, ...WHEELS], hooks));
 }
 
@@ -135,8 +138,8 @@ export async function runBibleJob(deps: Deps, plan: BiblePlan, hooks: Hooks): Pr
   const files = await stageVault(io, hooks);
   const greek = !plan.addOnly && (plan.greek || files.has(`vault/${GREEK_MANIFEST}`)); // follows the default Bible's verse numbers
   const id = await inVault(io, plan.bible, files);
-  const got = await getAssets(downloads, neededAssets(id ? "imported" : plan.bible.kind, greek), hooks);
-  const runtime = runtimeOf(got);
+  const got = await getAssets(downloads, neededAssets(id ? "imported" : plan.bible.kind, greek, deps.builtIn), hooks);
+  const runtime = deps.builtIn ? runtimeOf(got) : undefined;
 
   const commands: Command[] = [];
   if (id) {

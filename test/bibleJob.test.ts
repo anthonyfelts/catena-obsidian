@@ -42,7 +42,7 @@ function setup(vault: Record<string, string>, output: Record<string, string> = B
   const savePending = vi.fn(async () => {});
   const abort = new AbortController();
   const hooks = { step: vi.fn(), confirm: vi.fn(async () => true), writing: vi.fn(), signal: abort.signal } satisfies Hooks;
-  const go = (plan: BiblePlan, r: RunImporter = run) => runBibleJob({ io, writer: new ImportWriter(io), downloads, run: r, savePending }, plan, hooks);
+  const go = (plan: BiblePlan, r: RunImporter = run) => runBibleJob({ io, writer: new ImportWriter(io), downloads, run: r, builtIn: true, savePending }, plan, hooks);
   return { io, inputs, downloads, savePending, hooks, abort, go };
 }
 

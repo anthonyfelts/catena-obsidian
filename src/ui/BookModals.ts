@@ -78,7 +78,7 @@ class AddBookModal extends JobModal {
       add.disabled = true;
       const existing = this.file?.existing;
       const checked = this.file && !existing ? await idForNewBook(this.plugin.io, this.name) : null;
-      if (t !== token || !this.isOpen) return;
+      if (t !== token || !this.isShowing) return;
       const text = error ?? (existing ? `This file is already in this vault as “${existing}”.` : checked && "problem" in checked ? checked.problem : "");
       problem.setText(text);
       add.disabled = !!text || !checked || !kindOf(this.kind);
@@ -121,7 +121,7 @@ class EditBookModal extends JobModal {
   protected begin(): void {
     void this.showForm().catch((e: Error) => {
       console.error(e);
-      this.showError(e.message, () => this.begin());
+      this.showError(e, () => this.begin());
     });
   }
 
@@ -130,7 +130,7 @@ class EditBookModal extends JobModal {
       const k = await currentKind(this.plugin.io, this.book.bookId);
       this.kind = k.type === "other" ? { type: "other", book: "" } : { type: k.book ? "one" : "several", book: k.book ?? "" };
     }
-    if (!this.isOpen) return;
+    if (!this.isShowing) return;
     const state = this.kind;
     const name = this.book.name ?? this.book.title;
     const el = this.fresh(`Edit ${name}`);

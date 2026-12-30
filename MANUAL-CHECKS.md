@@ -143,3 +143,10 @@
 - *Remove* a book whose note has your own words → the note is kept and the message says so.
 - Add a removed book with the same title → its highlights show in the reader again.
 - The default Bible has no *Remove* button.
+
+## Import method
+
+- Settings → *Import method* → *Python on this computer* → the version and place of uv are shown. Restart Obsidian → the choice is kept.
+- Add a book with each method → the same counts.
+- Enter a wrong uv path, then *Edit* a book → the error offers *Use built in instead*, which finishes the import.
+- *Cancel* or quit Obsidian while an import runs → no `catena-…` folder stays in the system's temporary folder.

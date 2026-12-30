@@ -2,13 +2,15 @@
 import { type App, Notice, Platform } from "obsidian";
 import type CatenaPlugin from "../main";
 import { type BibleChoice, type BiblePlan, neededAssets, resumePlan } from "../jobs/bibleJob";
-import { downloadsOf, needsSetup } from "../jobs/setup";
+import { downloadsOf, importMethod, type ImportMethod, installedUv, needsSetup, setImportMethod } from "../jobs/setup";
+import { UV_INSTALL } from "../settings";
 import { JobModal, mb, OWN_BIBLES } from "./JobModal";
 
 export class SetupModal extends JobModal {
   private choice: "bsb" | "epub" = "bsb";
   private epub: { name: string; data: ArrayBuffer } | null = null;
   private greek = true;
+  private method: ImportMethod = importMethod(this.app);
 
   /** With a `plan`, the form is skipped and the plan starts at once. */
   constructor(app: App, plugin: CatenaPlugin, private plan?: BiblePlan, onDone?: () => void) {
@@ -26,7 +28,7 @@ export class SetupModal extends JobModal {
 
   protected async showForm(error?: string): Promise<void> {
     const current = (await this.plugin.store.translations().catch(() => []))[0]?.label;
-    if (!this.isOpen) return;
+    if (!this.isShowing) return;
     const el = this.fresh("Set up Catena");
     if (error) el.createEl("p", { cls: "mod-warning", text: error });
     if (current) el.createEl("p", { text: `This vault already uses the ${current}. Choosing another Bible here changes the default; your notes are kept.` });
@@ -66,15 +68,43 @@ export class SetupModal extends JobModal {
     greekText.createDiv({ cls: "setting-item-description", text: "Free, from STEP Bible (stepbible.org), CC BY 4.0." });
     greek.onchange = () => { this.greek = greek.checked; void update(); };
 
+    el.createEl("h4", { text: "Import method" });
+    const method = (value: ImportMethod, label: string, desc: string) => {
+      const row = el.createEl("label", { cls: "catena-setup-option" });
+      const input = row.createEl("input", { type: "radio", attr: { name: "catena-setup-method" } });
+      input.checked = this.method === value;
+      input.onchange = () => { this.method = value; void update(); };
+      const text = row.createDiv();
+      text.createDiv({ text: label });
+      text.createDiv({ cls: "setting-item-description", text: desc });
+      return text;
+    };
+    method("builtin", "Built in (recommended)", "Nothing to install.");
+    const uvStatus = method("uv", "Python on this computer", "Faster. Needs the free program uv.").createDiv({ cls: "setting-item-description" });
+    let uvFound = false;
+    const checkUv = async () => {
+      uvStatus.setText("Looking for uv…");
+      const uv = await installedUv(this.app).catch(() => null);
+      uvFound = !!uv;
+      uvStatus.setText(uv ? `Found uv ${uv.version}.` : "uv was not found. ");
+      if (!uv) {
+        uvStatus.createEl("a", { text: "How to install it", href: UV_INSTALL });
+        uvStatus.createSpan({ text: " · " });
+        uvStatus.createEl("a", { text: "Check again", href: "#" }).onclick = (e) => { e.preventDefault(); void checkUv(); };
+      }
+      await update();
+    };
+
     const size = el.createEl("p", { cls: "setting-item-description" });
-    const [go] = this.buttons([{ text: "Set up", cta: true, run: () => void this.startBible({ bible: this.bible(), greek: this.greek }) }]);
+    const [go] = this.buttons([{ text: "Set up", cta: true, run: () => { setImportMethod(this.app, this.method); void this.startBible({ bible: this.bible(), greek: this.greek }); } }]);
     const downloads = downloadsOf(this.plugin);
     const update = async () => {
-      go.disabled = this.choice === "epub" && !this.epub;
-      const n = await downloads.missingBytes(neededAssets(this.choice, this.greek));
-      size.setText(`${n ? `Downloads about ${mb(n)}.` : "Nothing to download."} Your books stay on this computer.`);
+      const builtIn = this.method === "builtin";
+      go.disabled = (this.choice === "epub" && !this.epub) || (!builtIn && !uvFound);
+      const n = await downloads.missingBytes(neededAssets(this.choice, this.greek, builtIn));
+      size.setText(`${n ? `Downloads about ${mb(n)}.` : builtIn ? "Nothing to download." : ""}${builtIn ? "" : " The first time, uv also downloads its own Python."} Your books stay on this computer.`);
     };
-    await update();
+    await checkUv();
   }
 
   private bible(): BibleChoice {

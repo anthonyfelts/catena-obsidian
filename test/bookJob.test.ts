@@ -33,7 +33,7 @@ function setup(vault: Record<string, string> = VAULT, out: Record<string, string
     };
   };
   const savePending = vi.fn(async () => {});
-  const deps = { io, writer: new ImportWriter(io), downloads: { get: async () => bytes("x") } as unknown as Downloads, run, savePending };
+  const deps = { io, writer: new ImportWriter(io), downloads: { get: async () => bytes("x") } as unknown as Downloads, run, builtIn: true, savePending };
   const hooks = { step: vi.fn(), writing: vi.fn(), signal: new AbortController().signal };
   return { io, inputs, savePending, deps, hooks, go: (p: BookPlan) => runBookJob(deps, p, hooks) };
 }
@@ -91,6 +91,7 @@ describe("names", () => {
     expect(suggestName("What? [2nd] #1", "")).toBe("What 2nd 1");
     expect(suggestName("", "")).toBe("Untitled");
     expect(suggestName("Mark", "James R. Edwards Jr.")).toBe("Mark - Edwards");
+    expect(suggestName("Mark", "Edwards Jr., James R.")).toBe("Mark - Edwards");
     expect(suggestName("Mark", "Edwards, James R., Jr.")).toBe("Mark - Edwards");
     expect(suggestName("B003ISJBT2 EBOK", "R. T. France", "The Gospel of Matthew (R.T. France).epub")).toBe("The Gospel of Matthew - France");
   });

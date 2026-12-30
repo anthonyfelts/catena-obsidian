@@ -16,6 +16,13 @@ In a new vault, *Set up Catena* opens by itself (also a command, and in Settings
 
 The first import downloads what it needs (Python runtime, BSB, Greek) into the plugin's `downloads/` folder and checks it against built-in checksums; after that it works offline. Your books are never uploaded.
 
+*Import method* (on the setup screen and in Settings) says where the importer runs:
+
+- *Built in* needs nothing installed.
+- *Python on this computer* is faster. It needs [uv](https://docs.astral.sh/uv/getting-started/installation/), which downloads its own Python the first time. Catena looks for uv in the usual places; otherwise enter its path in Settings. If uv fails, the error offers *Use built in instead*.
+
+Both give the same files. The choice is saved for this computer, not in the vault.
+
 ### Add, edit and remove books
 
 *Add a book* (a command, and in Settings; computers only) imports a commentary or other book from an EPUB without copy protection. Choose what it is: a commentary on one Bible book, a commentary on several, or another book. Catena doesn't guess. The EPUB is copied into the vault. If the file is a Bible, Catena offers to add it as another translation.
@@ -27,7 +34,9 @@ The book list in Settings has:
 
 ### How it works
 
-`src/jobs/` copies the vault files a job needs to a background worker, which runs `tools/catena_tools` in [Pyodide](https://pyodide.org) without access to the vault or network. `importWriter.ts` is the only code that writes the result: it allows only the paths an import owns, reads each study page again just before changing it, replaces only the text between the markers, and writes `settings.json` last. The importer's Python files and Pyodide's JavaScript are built into `main.js` (`scripts/bundled.mjs`), so after changing the importer, run `npm run build`. To build without replacing the installed plugin, set `CATENA_OUT=<file>`.
+`src/jobs/` copies the vault files a job needs to a background worker, which runs `tools/catena_tools` in [Pyodide](https://pyodide.org) without access to the vault or network. `importWriter.ts` is the only code that writes the result: it allows only the paths an import owns, reads each study page again just before changing it, replaces only the text between the markers, and writes `settings.json` last. The importer's Python files and Pyodide's JavaScript are built into `main.js` (`scripts/bundled.mjs`), so after changing the importer, run `npm run build`. With *Python on this computer*, `localPython.ts` runs the same files through `uv run` with the pinned `tools/requirements.txt`, on the same copies in a private temporary folder. The folder is deleted afterwards, also when Obsidian quits (`run_job.py`).
+
+To build without replacing the installed plugin, set `CATENA_OUT=<file>`.
 
 The BSB is expected at the `bsb-1` release of this repository, made with `build-bsb` ([importer README](tools/README.md)). A new edition needs a new release, size and checksum in `src/jobs/downloads.ts`.
 

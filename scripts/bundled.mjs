@@ -14,7 +14,8 @@ function importer() {
   for (const n of fs.readdirSync(importerDir).sort()) if (n.endsWith(".py")) files[n] = fs.readFileSync(path.join(importerDir, n), "utf8");
   const release = /^version\s*=\s*"([^"]+)"/m.exec(fs.readFileSync(path.join(repo, "tools", "pyproject.toml"), "utf8"))[1];
   const hash = createHash("sha256").update(JSON.stringify(files)).digest("hex").slice(0, 12);
-  return { version: `${release}+${hash}`, files };
+  const requirements = fs.readFileSync(path.join(repo, "tools", "requirements.txt"), "utf8");
+  return { version: `${release}+${hash}`, files, requirements };
 }
 
 async function worker(minify) {
@@ -34,6 +35,7 @@ export const bundled = (minify) => ({
     build.onLoad({ filter: /.*/, namespace: "catena-bundled" }, async (a) => ({
       contents: `export default ${JSON.stringify(a.path.endsWith("worker") ? await worker(minify) : importer())};`,
       loader: "js",
+      watchFiles: [path.join(repo, "tools", "requirements.txt")],
       watchDirs: [importerDir, path.join(repo, "src", "jobs")],
     }));
   },

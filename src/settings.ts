@@ -1,5 +1,6 @@
 import { App, Platform, PluginSettingTab, Setting } from "obsidian";
 import type CatenaPlugin from "./main";
+import type { ImportMethod } from "./jobs/setup";
 import { parseFontSize } from "./core/fontSize";
 
 export type HighlightColor = "yellow" | "orange" | "green" | "blue" | "pink" | "purple" | "grey";
@@ -54,6 +55,8 @@ export function mergeSettings(saved: Partial<CatenaSettings> | null | undefined)
   return out;
 }
 
+export const UV_INSTALL = "https://docs.astral.sh/uv/getting-started/installation/";
+
 export class CatenaSettingTab extends PluginSettingTab {
   constructor(app: App, private plugin: CatenaPlugin) {
     super(app, plugin);
@@ -83,8 +86,34 @@ export class CatenaSettingTab extends PluginSettingTab {
           b.setButtonText(bibles.length ? "Open" : "Set up").onClick(() => this.plugin.openSetup(undefined, () => this.display()));
           if (!bibles.length) b.setCta();
         });
+      this.displayMethod(el);
       if (bibles.length) void this.displayBooks(el, bibles[0].id).catch(console.error);
     });
+  }
+
+  private displayMethod(el: HTMLElement): void {
+    const method = this.plugin.importMethod();
+    new Setting(el)
+      .setName("Import method")
+      .setDesc("Built in needs nothing installed. Python on this computer is faster and needs the free program uv. Saved for this computer only.")
+      .addDropdown((d) =>
+        d.addOption("builtin", "Built in").addOption("uv", "Python on this computer").setValue(method).onChange((v) => {
+          this.plugin.setImportMethod(v as ImportMethod);
+          this.display();
+        }),
+      );
+    if (method !== "uv") return;
+    const row = new Setting(el).setName("uv").setClass("catena-uv");
+    const check = async () => {
+      row.setDesc("Looking for uv…");
+      const uv = await this.plugin.installedUv().catch(() => null);
+      row.setDesc(uv ? `Found uv ${uv.version} at ${uv.path}.` : "Not found. Install it, or enter its full path. ");
+      if (!uv) row.descEl.createEl("a", { text: "How to install it", href: UV_INSTALL });
+    };
+    row
+      .addText((t) => t.setPlaceholder("Found automatically").setValue(this.plugin.uvPath()).onChange((v) => this.plugin.setUvPath(v)))
+      .addButton((b) => b.setButtonText("Check again").onClick(() => void check()));
+    void check();
   }
 
   private async displayBooks(el: HTMLElement, defaultBible: string): Promise<void> {

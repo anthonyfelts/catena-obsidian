@@ -47,7 +47,7 @@ export async function runBookJob(deps: Deps, plan: BookPlan, hooks: JobHooks): P
   const files = new Map<string, ArrayBuffer>();
   for (const p of paths) files.set(`vault/${p}`, await io.readBinary(p));
   if (plan.data) files.set("input/book.epub", plan.data.slice(0));
-  const runtime = await getRuntime(deps.downloads, hooks);
+  const runtime = await getRuntime(deps, hooks);
 
   hooks.step("Starting the importer", 0, 0);
   const { result, files: written } = await deps.run({
@@ -91,7 +91,7 @@ export function suggestName(title: string, creator: string, fileName = ""): stri
   if (/^B0[0-9A-Z]{8}\b/.test(title)) title = fileName.replace(/\.epub$/i, "").split("(")[0];
   const short = title.split(":")[0].trim() || title.trim();
   const author = creator.trim().replace(SUFFIX, "");
-  const surname = author.includes(",") ? author.split(",")[0].trim() : author.split(/\s+/).pop() ?? "";
+  const surname = author.includes(",") ? author.split(",")[0].trim().replace(SUFFIX, "") : author.split(/\s+/).pop() ?? "";
   return cleanName(surname ? `${short} - ${surname}` : short) || "Untitled";
 }
 

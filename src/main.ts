@@ -20,6 +20,7 @@ import { revealVersePanel, studyCursorExtension, VersePanel, VIEW_TYPE_VERSE_PAN
 import { OpenBookModal, OrphanedHighlightsModal, openInsertVerse } from "./ui/modals";
 import { offerSetup, openSetup } from "./ui/SetupModal";
 import type { BiblePlan } from "./jobs/bibleJob";
+import { importMethod, type ImportMethod, installedUv, setImportMethod, setUvPath, uvPath } from "./jobs/setup";
 import { parsePending, type PendingImport } from "./jobs/pending";
 import { openAddBook, openEditBook, openRemove } from "./ui/BookModals";
 import type { ImportIO } from "./jobs/importWriter";
@@ -264,6 +265,12 @@ export default class CatenaPlugin extends Plugin {
   openSetup(plan?: BiblePlan, onDone?: () => void): void {
     openSetup(this, plan, onDone);
   }
+
+  importMethod = (): ImportMethod => importMethod(this.app);
+  setImportMethod = (m: ImportMethod): void => setImportMethod(this.app, m);
+  uvPath = (): string => uvPath(this.app);
+  setUvPath = (path: string): void => setUvPath(this.app, path);
+  installedUv = () => installedUv(this.app);
 
   addBook(onDone?: () => void): void {
     openAddBook(this, onDone);

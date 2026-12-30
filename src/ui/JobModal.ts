@@ -4,7 +4,8 @@ import type CatenaPlugin from "../main";
 import { type BiblePlan, type Change, type JobHooks, type Outcome, resumePlan, runBibleJob } from "../jobs/bibleJob";
 import { type BookOutcome, type BookPlan, IsBible, runBookJob } from "../jobs/bookJob";
 import { Cancelled } from "../jobs/runner";
-import { jobDeps } from "../jobs/setup";
+import { LocalPythonError } from "../jobs/localPython";
+import { jobDeps, setImportMethod } from "../jobs/setup";
 import { openVerse } from "./bibleNav";
 import { openReader } from "./ReaderView";
 
@@ -15,7 +16,8 @@ export const plural = (n: number, one: string) => `${n.toLocaleString("en")} ${o
 type Running = { step: JobHooks["step"]; cancel: HTMLElement };
 
 export abstract class JobModal extends Modal {
-  protected isOpen = false;
+  // not "isOpen": Obsidian's Modal has its own, cleared before onClose
+  protected isShowing = false;
   /** Whether *Back* on the error screen has a form to return to. */
   protected hasForm = true;
   private abort: AbortController | null = null;
@@ -32,7 +34,7 @@ export abstract class JobModal extends Modal {
   protected abstract showForm(error?: string): void | Promise<void>;
 
   onOpen(): void {
-    this.isOpen = true;
+    this.isShowing = true;
     this.modalEl.addClass("catena-setup");
     // Settings can be a window of its own: closing it must end this screen too
     const win = this.modalEl.ownerDocument.defaultView;
@@ -43,8 +45,8 @@ export abstract class JobModal extends Modal {
   }
 
   onClose(): void {
-    if (!this.isOpen) return;
-    this.isOpen = false;
+    if (!this.isShowing) return;
+    this.isShowing = false;
     this.offWindow();
     if (!this.writing) this.abort?.abort();
     this.decline?.();
@@ -97,16 +99,16 @@ export abstract class JobModal extends Modal {
     }
     if ("ok" in result) {
       this.plugin.booksChanged();
-      if (this.isOpen) done(result.ok);
+      if (this.isShowing) done(result.ok);
       else {
         new Notice(background(result.ok));
         this.onDone?.();
       }
     } else if (result.error instanceof Cancelled) {
-      if (this.isOpen) this.close();
+      if (this.isShowing) this.close();
     } else {
       console.error("Catena import:", result.error);
-      if (this.isOpen) failed(result.error);
+      if (this.isShowing) failed(result.error);
       else new Notice(`Catena: the import did not finish. ${result.error.message}`, 0);
     }
   }
@@ -126,16 +128,20 @@ export abstract class JobModal extends Modal {
     };
   }
 
-  protected showError(message: string, again: () => void, hint?: string): void {
+  protected showError(error: Error, again: () => void, hint?: string): void {
     const el = this.fresh("That didn't work");
+    const { message } = error;
+    const retry = () => void (pending ? this.resume() : again());
     const pending = this.plugin.pendingImport;
     el.createEl("p", { cls: "mod-warning", text: message.charAt(0).toUpperCase() + message.slice(1) });
-    if (hint && !pending) el.createEl("p", { text: hint });
+    const local = error instanceof LocalPythonError;
+    if (hint && !pending && !local) el.createEl("p", { text: hint });
     el.createEl("p", { text: pending ? "Some files were already written. Trying again finishes the import." : "Nothing in your vault was changed." });
     this.buttons([
       { text: "Close", run: () => this.close() },
       ...(this.hasForm && !pending ? [{ text: "Back", run: () => void this.showForm() }] : []),
-      { text: "Try again", cta: true, run: () => void (pending ? this.resume() : again()) },
+      { text: "Try again", cta: !local, run: retry },
+      ...(local ? [{ text: "Use built in instead", cta: true, run: () => { setImportMethod(this.app, "builtin"); retry(); } }] : []),
     ]);
   }
 
@@ -172,7 +178,7 @@ export abstract class JobModal extends Modal {
       }),
       (o) => (plan.addOnly ? this.showTranslationAdded(o) : this.showReady(o)),
       (o) => `Catena: the ${o.label} is ready.`,
-      (e) => this.showError(e.message, () => void this.startBible(plan), plan.bible.kind === "epub"
+      (e) => this.showError(e, () => void this.startBible(plan), plan.bible.kind === "epub"
         ? `Catena can read these Bible EPUBs: ${OWN_BIBLES}. You can also go back and use the free Berean Standard Bible.` : undefined),
     );
   }
@@ -225,7 +231,7 @@ export abstract class JobModal extends Modal {
       (hooks) => runBookJob(jobDeps(this.plugin), plan, hooks),
       (o) => this.showBookDone(plan, o),
       () => `Catena: “${plan.name}” is ready.`,
-      (e) => (e instanceof IsBible && plan.data ? this.showIsBible(e.label, plan.data) : this.showError(e.message, () => void this.startBook(plan))),
+      (e) => (e instanceof IsBible && plan.data ? this.showIsBible(e.label, plan.data) : this.showError(e, () => void this.startBook(plan))),
     );
   }
 
