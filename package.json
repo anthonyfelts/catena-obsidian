@@ -9,7 +9,7 @@
     "test": "vitest run",
     "link": "node scripts/link.mjs"
   },
-  "license": "UNLICENSED",
+  "license": "MIT",
   "devDependencies": {
     "@types/node": "^26.6.6",
     "builtin-modules": "^5.5.0",

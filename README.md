@@ -87,3 +87,7 @@ Tables in articles (e.g. Chronology, Jericho) start folded under their caption; 
 Click a source's header in *Cited in* to fold it; Catena remembers it, so that source stays folded on every verse (verse panel and study pages) until you unfold it.
 
 The Anchor Bible Dictionary, ed. David Noel Freedman (Doubleday, 1992).
+
+## License
+
+Catena is under the [MIT License](LICENSE). Code and texts by others are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Bibles, books, lexicons and dictionaries you import keep their own copyright and are not part of Catena.
