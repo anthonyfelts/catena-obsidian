@@ -2,6 +2,7 @@ import esbuild from "esbuild";
 import process from "node:process";
 import builtins from "builtin-modules";
 import { bundled } from "./scripts/bundled.mjs";
+import { notices } from "./scripts/notices.mjs";
 
 const prod = process.argv[2] === "production";
 
@@ -39,6 +40,7 @@ const ctx = await esbuild.context({
     "@lezer/lr",
     ...builtins,
   ],
+  banner: { js: notices() },
   format: "cjs",
   target: "es2020",
   logLevel: "info",

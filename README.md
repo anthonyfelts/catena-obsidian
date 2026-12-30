@@ -4,9 +4,21 @@ Bible and library study in Obsidian: an EPUB reader for Bibles and books, one-no
 
 Data comes from the Catena importer (`catena_tools`), which writes study pages and `_system/` JSON into the vault. The importer lives in `tools/` ([its README](tools/README.md)).
 
-## Development
+## Install
 
-This folder is symlinked into the vault as `.obsidian/plugins/catena`. Build with `npm run build` (writes `main.js` here), then reload Obsidian.
+Catena needs Obsidian 1.9 or newer. Importing Bibles and books needs a computer; it has been tested on a Mac only so far.
+
+**With BRAT** (while Catena is not in Obsidian's plugin list):
+
+1. In Obsidian, open Settings > Community plugins, turn on community plugins, then install and enable **BRAT**.
+2. In BRAT, choose *Add beta plugin* and enter `https://github.com/anthonyfelts/catena-obsidian`.
+3. Enable **Catena** in Settings > Community plugins. In a new vault, *Set up Catena* opens by itself.
+
+BRAT also updates Catena: use its command to check for updates, or let it check when Obsidian starts.
+
+**By hand:** download `main.js`, `manifest.json` and `styles.css` from the newest plugin version under [Releases](https://github.com/anthonyfelts/catena-obsidian/releases) (not `bsb-1`, which is only the Bible file). Put them in `.obsidian/plugins/catena/` in your vault, restart Obsidian and enable Catena. Do the same to update.
+
+Updating changes only the plugin. Your notes, highlights and imported books stay as they are.
 
 ## Set up Catena
 
@@ -41,6 +53,8 @@ To build without replacing the installed plugin, set `CATENA_OUT=<file>`.
 The BSB is expected at the `bsb-1` release of this repository, made with `build-bsb` ([importer README](tools/README.md)). A new edition needs a new release, size and checksum in `src/jobs/downloads.ts`.
 
 ## Developer setup
+
+This folder is symlinked into the vault as `.obsidian/plugins/catena`. Build with `npm run build` (writes `main.js` here), then reload Obsidian.
 
 1. `tools/setup.sh <path to your vault>` sets up the importer, builds the plugin and links it into the vault. It saves the path in `.catena-vault`, which is not committed.
 2. After code changes, `npm run build` is enough. `npm run link` makes just the link; it is idempotent and refuses to replace a real folder or a link elsewhere.
@@ -101,4 +115,4 @@ The Anchor Bible Dictionary, ed. David Noel Freedman (Doubleday, 1992).
 
 ## License
 
-Catena is under the [MIT License](LICENSE). Code and texts by others are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Bibles, books, lexicons and dictionaries you import keep their own copyright and are not part of Catena.
+Catena is under the [MIT License](LICENSE). Code and texts by others are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The build puts the licenses of the included code at the top of `main.js`. Bibles, books, lexicons and dictionaries you import keep their own copyright and are not part of Catena.
