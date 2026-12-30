@@ -13,7 +13,7 @@ export const dictActions: { verse?: (plugin: CatenaPlugin, key: string) => void 
 
 const FOOTER = "The Anchor Bible Dictionary, ed. David Noel Freedman (Doubleday, 1992)";
 const STUB_TEXT = "Article text not found in this copy";
-const IMPORT_CMD = 'cd tools && .venv/bin/python -m catena_tools import-dictionary "../library/dictionaries/<file>.pdf" --id abd --title "Anchor Bible Dictionary"';
+const IMPORT_CMD = 'cd tools && .venv/bin/python -m catena_tools import-dictionary "<library>/dictionaries/<file>.pdf" --id abd --title "Anchor Bible Dictionary"';
 const SEE_PREFIX = /\bsee (also )?/gi;
 const UPPER_RUN = /[A-Z][A-Z’'\-]*(?:[ ,]+[A-Z][A-Z’'\-]*)*(?![a-z])/y;
 const MIXED_RUN = /[A-Z][^.;)\n]*/y;

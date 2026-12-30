@@ -4,3 +4,7 @@ main.js
 data.json
 .DS_Store
 coverage/
+__pycache__/
+.venv/
+.pytest_cache/
+.catena-vault

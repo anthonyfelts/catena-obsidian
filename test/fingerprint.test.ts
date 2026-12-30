@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { strToU8, unzipSync, zipSync, type Zippable } from "fflate";
 import { contentFingerprint, normPosix, pyUnquote, spineHrefs } from "../src/core/fingerprint";
+import { VAULT } from "./realVault";
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "fingerprint");
 const expected = JSON.parse(readFileSync(join(dir, "expected.json"), "utf8")) as {
@@ -68,7 +69,6 @@ describe("contentFingerprint", () => {
   });
 });
 
-const VAULT = process.env.CATENA_VAULT ?? "/Users/aefelts/logos-vault/logos-vault";
 const manifests = (): { path: string; copy: string; fp: string }[] => {
   const out: { path: string; copy: string; fp: string }[] = [];
   for (const kind of ["books", "bibles"]) {

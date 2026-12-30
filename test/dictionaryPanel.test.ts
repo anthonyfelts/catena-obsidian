@@ -237,7 +237,7 @@ describe("DictionaryPanel", () => {
     const { panel, el } = setup({ noData: true });
     await panel.showLookup("x");
     expect(el.textContent).toContain("No Bible dictionary imported");
-    expect(el.textContent).toContain('import-dictionary "../library/dictionaries/<file>.pdf" --id abd --title "Anchor Bible Dictionary"');
+    expect(el.textContent).toContain('import-dictionary "<library>/dictionaries/<file>.pdf" --id abd --title "Anchor Bible Dictionary"');
   });
   it("never uses innerHTML", async () => {
     const setter = vi.fn();

@@ -1,0 +1,12 @@
+[project]
+name = "catena-tools"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["lxml", "cssselect", "pypdf"]
+
+[tool.setuptools]
+packages = ["catena_tools"]
+
+[tool.pytest.ini_options]
+markers = ["library: needs the developer's own library (CATENA_VAULT or CATENA_LIBRARY)"]
+testpaths = ["tests"]

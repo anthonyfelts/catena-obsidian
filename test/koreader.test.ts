@@ -14,6 +14,7 @@ import { contentFingerprint, spineHrefs } from "../src/core/fingerprint";
 import { SafeWriter, Store, type VaultIO } from "../src/core/store";
 import { HighlightIndex } from "../src/core/highlightIndex";
 import { fromXPointer, rangeOf } from "../src/core/location";
+import { LIBRARY, VAULT } from "./realVault";
 
 const fixture = (name: string) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), "fixtures", "koreader", name), "utf8");
 
@@ -543,8 +544,6 @@ describe("runKoreaderImport (fix round 1)", () => {
 
 // ---- real fixture (owner-provided KOReader sidecar; licensed text never committed) -------------
 
-const LIBRARY = process.env.CATENA_LIBRARY ?? "/Users/aefelts/logos-vault/library";
-const VAULT = process.env.CATENA_VAULT ?? "/Users/aefelts/logos-vault/logos-vault";
 const FIXTURES = join(LIBRARY, "koreader-fixtures");
 
 function findSidecars(dir: string, depth = 0): string[] {
