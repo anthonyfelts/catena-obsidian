@@ -2,7 +2,7 @@
 
 ## Task 1
 - Open Obsidian on the vault, Settings > Community plugins, enable "Catena" (one-time). Confirm it loads with no error in the developer console.
-- Open Settings > Catena: verse link target, Kindle root, font size and flow controls appear, and values persist after reload.
+- Open Settings > Catena: verse link target, font size and flow controls appear, and values persist after reload.
 
 ## Task 4
 - Enable Catena; open command palette → Catena: Open book…
@@ -43,6 +43,7 @@
 - Also (implementation-specific): command *Catena: Open verse panel* opens it in the right sidebar; the verse menu's *Study notes* reveals it at that verse; in a study page's editor, moving the cursor within a verse paragraph (or onto its `^vN` line) switches the panel to that verse; in Reading view, clicking a verse paragraph does; in a non-Bible book the panel says "Select text to see its references" until text is selected, then lists the refs inside the selection (click a label to show its verse, "study page" opens it only if it exists); Cited in shows 20 per book with "Show more"; highlight notes do not appear under Your notes but do under Your highlights; creating/editing/renaming a note that links to the verse updates Your notes; studying pages' rows behave as in Task 9.
 
 ## Task 11
+- Settings → *Import from Kindle* is off in a new vault, and the command is not listed. Turn it on → the command, *Kindle root* and *Deleted Kindle highlights* appear.
 - plug in Kindle, run *Import from Kindle* → highlights appear under `Highlights/Beale NIGTC/`, overlays show in the reader at the right spots; second run → `created: 0`.
 - Real-fixture test (Step 5): copy Beale's `.sdr` folder (with test highlights: one with a note, one spanning two paragraphs) to `$CATENA_LIBRARY/koreader-fixtures/` (outside both repos; copying the Kindle's Beale `.epub` next to it also checks the fingerprint match against the Kindle copy), then run `npm test -- koreader` → the real-fixture test runs and logs how many annotations need quote fallback.
 - Unplug the Kindle and run Import from Kindle → Notice, no changes

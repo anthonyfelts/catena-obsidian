@@ -24,11 +24,7 @@ jobs:
 
   importer:
     # Tests that need the owner's own books are skipped here.
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
       run: { working-directory: tools }

@@ -7,6 +7,8 @@ export type HighlightColor = "yellow" | "orange" | "green" | "blue" | "pink" | "
 
 export interface CatenaSettings {
   verseLinkTarget: "study-page" | "reader";
+  /** Off: the import command and its settings are hidden. Highlights already imported are not affected. */
+  kindleImport: boolean;
   kindleRoot: string;
   colors: Record<HighlightColor, string>;
   /** Colour used by "Highlight" (command / verse menu); set by the last colour picked. */
@@ -25,6 +27,7 @@ export interface CatenaSettings {
 
 export const DEFAULT_SETTINGS: CatenaSettings = {
   verseLinkTarget: "reader",
+  kindleImport: false,
   kindleRoot: "/Volumes/Kindle",
   colors: {
     yellow: "#fff3a3",
@@ -40,7 +43,7 @@ export const DEFAULT_SETTINGS: CatenaSettings = {
   lastHighlightColor: "yellow",
   liveRows: true,
   showGreek: true,
-  showGreekGloss: false,
+  showGreekGloss: true,
   collapsedSources: [],
 };
 
@@ -134,6 +137,43 @@ export class CatenaSettingTab extends PluginSettingTab {
     }
   }
 
+  private displayKindle(el: HTMLElement): void {
+    const s = this.plugin.settings;
+    new Setting(el)
+      .setName("Import from Kindle")
+      .setDesc("For highlights made in KOReader on a Kindle. Adds the command Import from Kindle.")
+      .addToggle((t) =>
+        t.setValue(s.kindleImport).onChange(async (v) => {
+          s.kindleImport = v;
+          await this.plugin.saveSettings();
+          this.display();
+        }),
+      );
+    if (!s.kindleImport) return;
+
+    new Setting(el)
+      .setName("Kindle root")
+      .setDesc("Where the Kindle appears on this computer.")
+      .addText((t) =>
+        t.setValue(s.kindleRoot).onChange(async (v) => {
+          s.kindleRoot = v;
+          await this.plugin.saveSettings();
+        }),
+      );
+
+    const skipped = this.plugin.dismissedKindle;
+    new Setting(el)
+      .setName("Deleted Kindle highlights")
+      .setDesc(`Kindle imports skip highlights whose notes you deleted in Obsidian (${skipped.size} now). Reset to import them again.`)
+      .addButton((b) =>
+        b.setButtonText("Reset").setDisabled(!skipped.size).onClick(async () => {
+          skipped.clear();
+          await this.plugin.savePluginData();
+          this.display();
+        }),
+      );
+  }
+
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
@@ -155,15 +195,7 @@ export class CatenaSettingTab extends PluginSettingTab {
           }),
       );
 
-    new Setting(containerEl)
-      .setName("Kindle root")
-      .setDesc("Mount point of the Kindle (desktop only).")
-      .addText((t) =>
-        t.setValue(s.kindleRoot).onChange(async (v) => {
-          s.kindleRoot = v;
-          await this.plugin.saveSettings();
-        }),
-      );
+    if (Platform.isDesktopApp) this.displayKindle(containerEl.createDiv());
 
     const colors = new Setting(containerEl).setName("Highlight colours").setDesc("Colour of each highlight swatch.");
     for (const c of Object.keys(DEFAULT_SETTINGS.colors) as HighlightColor[]) {
@@ -229,18 +261,6 @@ export class CatenaSettingTab extends PluginSettingTab {
         t.setValue(s.showGreekGloss).onChange(async (v) => {
           s.showGreekGloss = v;
           await this.plugin.saveSettings();
-        }),
-      );
-
-    const skipped = this.plugin.dismissedKindle;
-    new Setting(containerEl)
-      .setName("Deleted Kindle highlights")
-      .setDesc(`Kindle imports skip highlights whose notes you deleted in Obsidian (${skipped.size} now). Reset to import them again.`)
-      .addButton((b) =>
-        b.setButtonText("Reset").setDisabled(!skipped.size).onClick(async () => {
-          skipped.clear();
-          await this.plugin.savePluginData();
-          this.display();
         }),
       );
   }

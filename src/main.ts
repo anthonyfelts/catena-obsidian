@@ -140,7 +140,7 @@ export default class CatenaPlugin extends Plugin {
       id: "import-kindle",
       name: "Import from Kindle",
       checkCallback: (checking) => {
-        if (!Platform.isDesktopApp) return false;
+        if (!Platform.isDesktopApp || !this.settings.kindleImport) return false;
         if (!checking) void importKoreader(this, this.settings.kindleRoot).catch((e) => {
           console.error(e);
           new Notice(`Catena: Kindle import failed (${(e as Error).message}).`);
