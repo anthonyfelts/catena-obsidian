@@ -245,4 +245,5 @@ mark.catena-dict-flash { animation: catena-dict-flash 2s ease-out forwards; }
 .catena-setup-bar { width: 100%; }
 .catena-setup-step { font-variant-numeric: tabular-nums; }
 .catena-book-title { width: 100%; }
-.catena-books .setting-item { padding-left: 18px; }
+.catena-library { margin-bottom: 24px; }
+.catena-books { margin-left: 24px; }

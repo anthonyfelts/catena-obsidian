@@ -1,5 +1,7 @@
 import { App, Platform, PluginSettingTab, Setting } from "obsidian";
 import type CatenaPlugin from "./main";
+import type { BookInfo } from "./core/types";
+import type { BookKind } from "./jobs/pending";
 import type { ImportMethod } from "./jobs/setup";
 import { parseFontSize } from "./core/fontSize";
 
@@ -60,45 +62,211 @@ export function mergeSettings(saved: Partial<CatenaSettings> | null | undefined)
 
 export const UV_INSTALL = "https://docs.astral.sh/uv/getting-started/installation/";
 
+/** The line under a book in the list. */
+export function kindLabel(k: BookKind | null): string {
+  if (!k) return "";
+  if (k.type === "other") return "Other book";
+  return k.book ? `Commentary on ${k.book}` : "Commentary on several Bible books";
+}
+
+const nameOf = (b: BookInfo) => b.name ?? b.title;
+
 export class CatenaSettingTab extends PluginSettingTab {
+  /** Lists that were unfolded with *Manage*; kept while Settings redraws after a change. */
+  private unfolded = { bibles: false, books: false };
+
   constructor(app: App, private plugin: CatenaPlugin) {
     super(app, plugin);
   }
 
-  /** Default Bible and setup. Filled in once the imported Bibles are known. */
-  private displayBible(el: HTMLElement): void {
-    void this.plugin.store.translations().catch(() => []).then((bibles) => {
-      if (bibles.length) {
-        new Setting(el)
-          .setName("Default Bible")
-          .setDesc("Its text is on your study pages, and it opens for verse links and Go to verse. Changing it keeps your notes and highlights.")
-          .addDropdown((d) => {
-            for (const b of bibles) d.addOption(b.id, b.label);
-            if (!bibles.some((b) => b.id === "bsb")) d.addOption("bsb", "Berean Standard Bible (free download)");
-            d.setValue(bibles[0].id).onChange((id) => {
-              if (id === bibles[0].id) return;
-              const imported = bibles.some((b) => b.id === id);
-              this.plugin.openSetup({ bible: imported ? { kind: "imported", id } : { kind: "bsb" }, greek: false }, () => this.display());
-            });
-          });
-      }
+  hide(): void {
+    this.unfolded = { bibles: false, books: false };
+    super.hide();
+  }
+
+  display(): void {
+    const { containerEl } = this;
+    const scroll = containerEl.scrollTop;
+    containerEl.empty();
+    const desktop = Platform.isDesktopApp;
+    if (desktop) {
+      const library = containerEl.createDiv({ cls: "catena-library" });
+      // imported Bibles and books are read from the vault; keep the place on the page meanwhile
+      void this.displayLibrary(library).catch(console.error).then(() => { if (library.isConnected) containerEl.scrollTop = scroll; });
+    }
+    this.displayReading(containerEl);
+    this.displayGreek(containerEl);
+    this.displayStudyPages(containerEl);
+    if (desktop) this.displayAdvanced(containerEl);
+  }
+
+  private save = (): Promise<void> => this.plugin.saveSettings();
+
+  // ---- Bibles and books -----------------------------------------------------------------------
+
+  private async displayLibrary(el: HTMLElement): Promise<void> {
+    const again = () => this.display();
+    const bibles = await this.plugin.store.translations().catch(() => []);
+    if (!bibles.length) {
       new Setting(el)
         .setName("Set up Catena")
-        .setDesc(bibles.length ? "Add your own Bible EPUB, or the Greek New Testament." : "Choose a Bible to start with.")
-        .addButton((b) => {
-          b.setButtonText(bibles.length ? "Open" : "Set up").onClick(() => this.plugin.openSetup(undefined, () => this.display()));
-          if (!bibles.length) b.setCta();
+        .setDesc("Choose a Bible to start with.")
+        .addButton((b) => b.setButtonText("Set up").setCta().onClick(() => this.plugin.openSetup(undefined, again)));
+      return;
+    }
+    const all = (await this.plugin.store.books()).sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+    const kinds = new Map(await Promise.all(all.filter((b) => b.kind !== "bible").map(async (b): Promise<[string, string]> => [b.bookId, kindLabel(await this.plugin.bookKind(b))])));
+
+    new Setting(el).setName("Bibles").setHeading();
+    new Setting(el)
+      .setName("Default Bible")
+      .setDesc("Used on study pages and for verse links. Changing it keeps your notes and highlights.")
+      .addDropdown((d) => {
+        for (const b of bibles) d.addOption(b.id, b.label);
+        if (!bibles.some((b) => b.id === "bsb")) d.addOption("bsb", "Berean Standard Bible (free download)");
+        d.setValue(bibles[0].id).onChange((id) => {
+          if (id === bibles[0].id) return;
+          const imported = bibles.some((b) => b.id === id);
+          this.plugin.openSetup({ bible: imported ? { kind: "imported", id } : { kind: "bsb" }, greek: false }, again);
         });
-      this.displayMethod(el);
-      if (bibles.length) void this.displayBooks(el, bibles[0].id).catch(console.error);
+      });
+    const others = all.filter((b) => b.kind === "bible" && b.bookId !== bibles[0].id);
+    if (others.length) this.bookList(el, "bibles", others, new Setting(el).setName("Other Bibles").setDesc(others.map(nameOf).join(", ")), () => "");
+    new Setting(el)
+      .setName("Add a Bible or the Greek New Testament")
+      .setDesc("A Bible added here becomes the default.")
+      .addButton((b) => b.setButtonText("Add").onClick(() => this.plugin.openSetup(undefined, again)));
+
+    new Setting(el).setName("Books").setHeading();
+    const books = all.filter((b) => b.kind !== "bible");
+    const row = new Setting(el)
+      .setName(books.length ? `${books.length} ${books.length === 1 ? "book" : "books"}` : "No books yet")
+      .setDesc("Commentaries and other books. Your files never leave this computer.");
+    if (books.length) this.bookList(el, "books", books, row, (b) => kinds.get(b.bookId) ?? "");
+    row.addButton((b) => b.setButtonText("Add a book").setCta().onClick(() => this.plugin.addBook(again)));
+  }
+
+  /** Adds *Manage* to `row`, which unfolds the list below it. */
+  private bookList(el: HTMLElement, which: "bibles" | "books", books: BookInfo[], row: Setting, desc: (b: BookInfo) => string): void {
+    const again = () => this.display();
+    const list = el.createDiv({ cls: "catena-books" });
+    for (const book of books) {
+      const item = new Setting(list).setName(nameOf(book)).setDesc(desc(book));
+      if (book.kind !== "bible") item.addButton((b) => b.setButtonText("Edit").onClick(() => this.plugin.editBook(book, again)));
+      item.addButton((b) => b.setButtonText("Remove").onClick(() => this.plugin.removeBook(book, again)));
+    }
+    row.addButton((b) => {
+      const show = () => {
+        const open = this.unfolded[which];
+        list.toggle(open);
+        b.setButtonText(open ? "Done" : "Manage");
+        b.buttonEl.setAttribute("aria-expanded", String(open));
+      };
+      b.onClick(() => { this.unfolded[which] = !this.unfolded[which]; show(); });
+      show();
     });
+  }
+
+  // ---- reading --------------------------------------------------------------------------------
+
+  private displayReading(el: HTMLElement): void {
+    const s = this.plugin.settings;
+    new Setting(el).setName("Reading").setHeading();
+    new Setting(el)
+      .setName("Verse links open in")
+      .addDropdown((d) =>
+        d.addOption("reader", "Reader").addOption("study-page", "Study page").setValue(s.verseLinkTarget).onChange(async (v) => {
+          s.verseLinkTarget = v as CatenaSettings["verseLinkTarget"];
+          await this.save();
+        }),
+      );
+
+    const font = new Setting(el).setName("Font size (%)");
+    const feedback = font.descEl.createDiv({ cls: "mod-warning" });
+    font.addText((t) =>
+      t.setValue(String(s.readerFontSize)).onChange(async (v) => {
+        const n = parseFontSize(v);
+        t.inputEl.toggleClass("mod-invalid", n === null);
+        feedback.setText(n === null ? "Enter a number between 50 and 300." : "");
+        if (n === null) return;
+        s.readerFontSize = n;
+        await this.save();
+      }),
+    );
+
+    new Setting(el)
+      .setName("Layout")
+      .addDropdown((d) =>
+        d.addOption("scrolled", "Scrolled").addOption("paginated", "Paginated").setValue(s.readerFlow).onChange(async (v) => {
+          s.readerFlow = v as CatenaSettings["readerFlow"];
+          await this.save();
+        }),
+      );
+
+    const colors = new Setting(el).setName("Highlight colours");
+    for (const c of Object.keys(DEFAULT_SETTINGS.colors) as HighlightColor[]) {
+      colors.addColorPicker((p) =>
+        p.setValue(s.colors[c]).onChange(async (v) => {
+          s.colors[c] = v;
+          await this.save();
+        }),
+      );
+    }
+  }
+
+  private displayGreek(el: HTMLElement): void {
+    const s = this.plugin.settings;
+    new Setting(el).setName("Greek").setHeading();
+    new Setting(el)
+      .setName("Show the Greek line")
+      .setDesc("The New Testament in Greek (NA28), in Compare and the verse panel. Click a word to look it up.")
+      .addToggle((t) =>
+        t.setValue(s.showGreek).onChange(async (v) => {
+          s.showGreek = v;
+          gloss.settingEl.toggle(v);
+          await this.save();
+        }),
+      );
+    const gloss = new Setting(el)
+      .setName("English under each word")
+      .setDesc("In Greek word order, so it is a help for reading, not a translation.")
+      .addToggle((t) =>
+        t.setValue(s.showGreekGloss).onChange(async (v) => {
+          s.showGreekGloss = v;
+          await this.save();
+        }),
+      );
+    gloss.settingEl.toggle(s.showGreek);
+  }
+
+  private displayStudyPages(el: HTMLElement): void {
+    const s = this.plugin.settings;
+    new Setting(el).setName("Study pages").setHeading();
+    new Setting(el)
+      .setName("Show verse rows while editing")
+      .setDesc("Cited in, Study notes and the other rows under each verse.")
+      .addToggle((t) =>
+        t.setValue(s.liveRows).onChange(async (v) => {
+          s.liveRows = v;
+          await this.save();
+          this.plugin.refreshLiveRows();
+        }),
+      );
+  }
+
+  // ---- advanced -------------------------------------------------------------------------------
+
+  private displayAdvanced(el: HTMLElement): void {
+    new Setting(el).setName("Advanced").setHeading();
+    this.displayMethod(el);
+    this.displayKindle(el);
   }
 
   private displayMethod(el: HTMLElement): void {
     const method = this.plugin.importMethod();
     new Setting(el)
       .setName("Import method")
-      .setDesc("Built in needs nothing installed. Python on this computer is faster and needs the free program uv. Saved for this computer only.")
+      .setDesc("Python on this computer is faster, but needs the free program uv. Saved for this computer only.")
       .addDropdown((d) =>
         d.addOption("builtin", "Built in").addOption("uv", "Python on this computer").setValue(method).onChange((v) => {
           this.plugin.setImportMethod(v as ImportMethod);
@@ -117,24 +285,6 @@ export class CatenaSettingTab extends PluginSettingTab {
       .addText((t) => t.setPlaceholder("Found automatically").setValue(this.plugin.uvPath()).onChange((v) => this.plugin.setUvPath(v)))
       .addButton((b) => b.setButtonText("Check again").onClick(() => void check()));
     void check();
-  }
-
-  private async displayBooks(el: HTMLElement, defaultBible: string): Promise<void> {
-    const again = () => this.display();
-    new Setting(el)
-      .setName("Books")
-      .setDesc("Commentaries and other books in this vault. Your EPUB files are copied into it and never leave this computer.")
-      .addButton((b) => b.setButtonText("Add a book").setCta().onClick(() => this.plugin.addBook(again)));
-    const list = el.createDiv({ cls: "catena-books" });
-    const books = (await this.plugin.store.books()).sort((a, b) => a.kind.localeCompare(b.kind) || (a.name ?? a.title).localeCompare(b.name ?? b.title));
-    for (const book of books) {
-      const row = new Setting(list).setName(book.name ?? book.title);
-      if (book.kind === "bible") {
-        row.setDesc(book.bookId === defaultBible ? "Bible (default)" : "Bible");
-        if (book.bookId === defaultBible) continue;
-      } else row.addButton((b) => b.setButtonText("Edit").onClick(() => this.plugin.editBook(book, again)));
-      row.addButton((b) => b.setButtonText("Remove").onClick(() => this.plugin.removeBook(book, again)));
-    }
   }
 
   private displayKindle(el: HTMLElement): void {
@@ -170,97 +320,6 @@ export class CatenaSettingTab extends PluginSettingTab {
           skipped.clear();
           await this.plugin.savePluginData();
           this.display();
-        }),
-      );
-  }
-
-  display(): void {
-    const { containerEl } = this;
-    containerEl.empty();
-    const s = this.plugin.settings;
-
-    if (Platform.isDesktopApp) this.displayBible(containerEl.createDiv());
-
-    new Setting(containerEl)
-      .setName("Verse links open")
-      .setDesc("Where a Scripture link in a book goes: the Bible reader at that verse (default), or the study page.")
-      .addDropdown((d) =>
-        d
-          .addOption("study-page", "Study page")
-          .addOption("reader", "Reader")
-          .setValue(s.verseLinkTarget)
-          .onChange(async (v) => {
-            s.verseLinkTarget = v as CatenaSettings["verseLinkTarget"];
-            await this.plugin.saveSettings();
-          }),
-      );
-
-    if (Platform.isDesktopApp) this.displayKindle(containerEl.createDiv());
-
-    const colors = new Setting(containerEl).setName("Highlight colours").setDesc("Colour of each highlight swatch.");
-    for (const c of Object.keys(DEFAULT_SETTINGS.colors) as HighlightColor[]) {
-      colors.addColorPicker((p) =>
-        p.setValue(s.colors[c]).onChange(async (v) => {
-          s.colors[c] = v;
-          await this.plugin.saveSettings();
-        }),
-      );
-    }
-
-    const fontSetting = new Setting(containerEl).setName("Reader font size (%)").setDesc("A number from 50 to 300.");
-    const feedback = fontSetting.descEl.createDiv({ cls: "mod-warning" });
-    fontSetting.addText((t) =>
-      t.setValue(String(s.readerFontSize)).onChange(async (v) => {
-        const n = parseFontSize(v);
-        t.inputEl.toggleClass("mod-invalid", n === null);
-        feedback.setText(n === null ? "Enter a number between 50 and 300." : "");
-        if (n === null) return;
-        s.readerFontSize = n;
-        await this.plugin.saveSettings();
-      }),
-    );
-
-    new Setting(containerEl)
-      .setName("Reader flow")
-      .addDropdown((d) =>
-        d
-          .addOption("scrolled", "Scrolled")
-          .addOption("paginated", "Paginated")
-          .setValue(s.readerFlow)
-          .onChange(async (v) => {
-            s.readerFlow = v as CatenaSettings["readerFlow"];
-            await this.plugin.saveSettings();
-          }),
-      );
-
-    new Setting(containerEl)
-      .setName("Study-page rows in Live Preview")
-      .setDesc("Show the per-verse rows (Cited in, Study notes, …) while editing a study page.")
-      .addToggle((t) =>
-        t.setValue(s.liveRows).onChange(async (v) => {
-          s.liveRows = v;
-          await this.plugin.saveSettings();
-          this.plugin.refreshLiveRows();
-        }),
-      );
-
-    new Setting(containerEl)
-      .setName("Show Greek line (NA28)")
-      .setDesc("Show the clickable Greek text under Compare and in the verse panel (New Testament, once imported). Applies on next render.")
-      .addToggle((t) =>
-        t.setValue(s.showGreek).onChange(async (v) => {
-          s.showGreek = v;
-          await this.plugin.saveSettings();
-        }),
-      );
-
-    new Setting(containerEl)
-      .setName("English under each Greek word")
-      .setDesc("Stack a short English gloss under each word of the NA28 line. Glosses follow Greek word order, so they read as a crib, not a translation. Applies on next render.")
-      .addToggle((t) =>
-        t.setValue(s.showGreekGloss).onChange(async (v) => {
-          s.showGreekGloss = v;
-          await this.plugin.saveSettings();
         }),
       );
   }

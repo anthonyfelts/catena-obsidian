@@ -68,7 +68,7 @@
 - Clicking a chip (or anything inside a row) doesn't move the cursor.
 - Expand all, then scroll far down → rows that come into view are open too; Collapse all closes them.
 - Source mode (Cmd+/ toggle, or the "Source mode" view option) → no rows; back to Live Preview → rows return.
-- Settings → Catena → turn "Study-page rows in Live Preview" off → rows vanish without reopening the note; on → they return.
+- Settings → Catena → turn *Show verse rows while editing* off → rows vanish without reopening the note; on → they return.
 - Reading view unchanged (rows and toolbar exactly as before).
 - The file is unchanged afterwards (`verify` → All sources verified; no unsaved/modified indicator from just viewing).
 
@@ -92,7 +92,7 @@
 - An OT chapter (e.g. Genesis 1) has no NA28 line.
 - Click καί → the "Common word — expand a book to list its verses." note shows and every book is collapsed.
 - A word with no exact BDAG entry lists candidate headwords; clicking one shows that entry in place.
-- Turn on *English under each Greek word* → Matthew 5:3's NA28 line shows a gloss under each word ("Blessed", "the", "poor" …), wrapping cleanly in the narrow verse panel; words still open the Word panel. Turn it off → the plain line returns on next render.
+- With *English under each word* on (the default) → Matthew 5:3's NA28 line shows a gloss under each word ("Blessed", "the", "poor" …), wrapping cleanly in the narrow verse panel; words still open the Word panel. Turn it off → the plain line returns on next render.
 - Before import, the panel says "Greek data not imported — run import-greek-nt" / "BDAG not imported — run import-lexicon".
 
 ## Bible dictionary
@@ -139,11 +139,11 @@
 
 - *Add a book* → nothing is preselected, and *Add* stays off until a file, a title and a kind (with its Bible book) are chosen. Afterwards the counts of references and commentary sections are shown.
 - Choose a Bible → *Add translation*; the default Bible stays the same. Choose a file that is already imported → its name is shown and *Add* stays off.
-- Settings → *Edit* a commentary, give it the wrong Bible book, then the right one → its commentary is back on the right verses, and highlights and notes are unchanged.
+- Settings → *Manage* → *Edit* a commentary, give it the wrong Bible book, then the right one → its commentary is back on the right verses, and highlights and notes are unchanged.
 - *Remove* a book that is open in the reader → its tab closes, and it disappears from *Commentary* and *Cited in* at once. Its files are in the trash, and its highlights stay.
 - *Remove* a book whose note has your own words → the note is kept and the message says so.
 - Add a removed book with the same title → its highlights show in the reader again.
-- The default Bible has no *Remove* button.
+- The default Bible is not in the list under *Other Bibles*, so it can't be removed.
 
 ## Import method
 
@@ -151,3 +151,9 @@
 - Add a book with each method → the same counts.
 - Enter a wrong uv path, then *Edit* a book → the error offers *Use built in instead*, which finishes the import.
 - *Cancel* or quit Obsidian while an import runs → no `catena-…` folder stays in the system's temporary folder.
+
+## Settings
+
+- A new vault shows only *Set up Catena* above *Reading*. After setup: *Bibles*, *Books*, *Reading*, *Greek*, *Study pages*, *Advanced*.
+- *Manage* unfolds the books, each with its kind. *Remove* one → the list stays open at the same place.
+- Turn *Show the Greek line* off → *English under each word* disappears; on → it returns with its old value.

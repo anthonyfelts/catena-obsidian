@@ -21,6 +21,7 @@ import { OpenBookModal, OrphanedHighlightsModal, openInsertVerse } from "./ui/mo
 import { offerSetup, openSetup } from "./ui/SetupModal";
 import type { BiblePlan } from "./jobs/bibleJob";
 import { importMethod, type ImportMethod, installedUv, setImportMethod, setUvPath, uvPath } from "./jobs/setup";
+import { currentKind } from "./jobs/bookJob";
 import { parsePending, type PendingImport } from "./jobs/pending";
 import { openAddBook, openEditBook, openRemove } from "./ui/BookModals";
 import type { ImportIO } from "./jobs/importWriter";
@@ -275,6 +276,9 @@ export default class CatenaPlugin extends Plugin {
   addBook(onDone?: () => void): void {
     openAddBook(this, onDone);
   }
+
+  /** What kind of book it is, for Settings; null when that can't be read. */
+  bookKind = (book: BookInfo) => currentKind(this.io, book.bookId).catch(() => null);
 
   editBook(book: BookInfo, onDone?: () => void): void {
     openEditBook(this, book, onDone);

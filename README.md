@@ -39,7 +39,7 @@ Both give the same files. The choice is saved for this computer, not in the vaul
 
 *Add a book* (a command, and in Settings; computers only) imports a commentary or other book from an EPUB without copy protection. Choose what it is: a commentary on one Bible book, a commentary on several, or another book. Catena doesn't guess. The EPUB is copied into the vault. If the file is a Bible, Catena offers to add it as another translation.
 
-The book list in Settings has:
+In Settings, *Manage* opens the list of books, or of Bibles other than the default. It has:
 
 - *Edit*: corrects the kind or Bible book and imports the book again from the vault's copy. The title, highlights, notes and `overrides.json` stay.
 - *Remove*: moves the EPUB copy, the book's data and its note in `Books/` to the trash. A note you wrote in is kept, and highlights are kept unless you tick *Also remove highlights*. Kept highlights work again when the book is added with the same title. The default Bible can't be removed.
@@ -91,7 +91,7 @@ Off by default: turn on *Import from Kindle* in Settings (computers only). The c
 
 ## Greek
 
-Import the NA28 Greek text (lemmas, morphology) with `cd tools && .venv/bin/python -m catena_tools import-greek-nt <TAGNT files>…` (flags: `--translation nasb2020`, `--vault`; `--vault` defaults to the saved one). Then add BDAG with `cd tools && .venv/bin/python -m catena_tools import-lexicon <bdag.html>` (from your own licensed copy; never bundled). Run import-greek-nt first: import-lexicon uses its lemmas for matching. Clicking a word in the NA28 line (Compare, verse panel) opens the Word panel: parsing, BDAG entry and other New Testament uses. The command *Catena: Open Word panel* opens it directly. A short English gloss (TAGNT, in Greek word order) is stacked under every word of the NA28 line; *English under each Greek word* in Settings turns it off.
+Import the NA28 Greek text (lemmas, morphology) with `cd tools && .venv/bin/python -m catena_tools import-greek-nt <TAGNT files>…` (flags: `--translation nasb2020`, `--vault`; `--vault` defaults to the saved one). Then add BDAG with `cd tools && .venv/bin/python -m catena_tools import-lexicon <bdag.html>` (from your own licensed copy; never bundled). Run import-greek-nt first: import-lexicon uses its lemmas for matching. Clicking a word in the NA28 line (Compare, verse panel) opens the Word panel: parsing, BDAG entry and other New Testament uses. The command *Catena: Open Word panel* opens it directly. A short English gloss (TAGNT, in Greek word order) is stacked under every word of the NA28 line; *English under each word* in Settings turns it off.
 
 Greek data: STEP Bible (stepbible.org), CC BY 4.0.
 
