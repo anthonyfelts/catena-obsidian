@@ -1,8 +1,10 @@
-# Runs on every push to a branch, and as the first step of a release.
+# Runs on every pull request, on every push to main, and as the first step of a release.
+# main requires the jobs "plugin" and "importer" by name: change its branch protection too when renaming one.
 name: Tests
 on:
+  pull_request: # also from forks, where a push does not run anything here
   push:
-    branches: ["**"]
+    branches: [main]
   workflow_call:
 
 permissions:
