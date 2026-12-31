@@ -164,7 +164,7 @@
 
 ## Lexicons
 
-- New vault, set up with Greek → clicking a Greek word shows its Abbott-Smith entry, open, with STEPBible's credit at the bottom. A verse in it opens the default Bible in the reader, in the same tab each time, and in a new tab with Command-click (also for references in a book, *Cited in* and *Open in book*); with *Verse links open in* set to *Study page*, the study page.
+- New vault, set up with Greek → clicking a Greek word shows its Abbott-Smith entry, open, with STEPBible's credit at the bottom. A verse in it opens the default Bible in the reader, in the same tab each time, and in a new tab with Command-click (also for references in a book, *Cited in* and *Open in book*). Several Command-clicks in quick succession → each tab opens at its own verse; with *Verse links open in* set to *Study page*, the study page.
 - Settings → *Add BDAG* → a wrong HTML file is refused and nothing changes; the right one is added. Then BDAG comes first and Abbott-Smith is folded below it.
 - A vault with BDAG only → *Add Abbott-Smith* → BDAG is unchanged.
 - In a BDAG entry, click "Mt 3:17" and a reference without a book ("cp. 12:6") → the right verses open. "1 Cl 5:7" and "Ps 21:2" are not links.

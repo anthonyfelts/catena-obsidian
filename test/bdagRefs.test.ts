@@ -32,6 +32,10 @@ describe("bdagRefs", () => {
       expect(refs(`Mt 1:1. ${t}`)).toEqual(["Mt 1:1 > Matthew 1:1"]);
     }
   });
+  it("leaves alone the numbers of another work named earlier in the sentence", () => {
+    for (const t of ["2 Cl tells of it 5:2", "in Dg: a word 4:6, 7", "B also has it 9:4", "IEph ins; 8:1"]) expect(refs(`Mk 1:1. ${t}`)).toEqual(["Mk 1:1 > Mark 1:1"]);
+    expect(refs("Lk 2:42 D; 22:1")).toEqual(["Lk 2:42 > Luke 2:42", "22:1 > Luke 22:1"]); // D is a manuscript here
+  });
   it("does not take the number of the next book for a verse", () => {
     expect(refs("Lk 1:3, 2 Cor 4:5")).toEqual(["Lk 1:3 > Luke 1:3", "2 Cor 4:5 > 2 Corinthians 4:5"]);
   });

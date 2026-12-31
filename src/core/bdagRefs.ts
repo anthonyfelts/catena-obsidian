@@ -42,10 +42,10 @@ const TOKEN = new RegExp(
   "([([])|([)\\]])" +
   `|(?<![\\p{L}\\d])((?:[1-4]${SPACE}?)?\\p{Lu}[\\p{L}]*)(\\.?),?${SPACE}+(?=\\d)` +
   "|(?<![\\p{L}\\d.:,])(\\d{1,3}):(\\d{1,3})[a-e]{0,3}(?:ff?|[-–](\\d{1,3})(?::(\\d{1,3}))?[a-e]?)?(?![\\p{L}\\d]|:\\d)" +
-  // a book, or the writer Papias, named without a number: "in Mt also 3:2"
   // "vs. 14": a verse of the chapter just mentioned
   `|(?<![\\p{L}\\d])(vss?\\.${SPACE}*)(?=\\d)` +
-  "|(?<![\\p{L}\\d])(Mt|Mk|Lk|J|Ac|Ro|Hb|Rv|Papias)(?![\\p{L}\\d.’'])",
+  // a book or another early work named without a number: "in Mt also 3:2". Not D: mostly the manuscript, "Lk 2:42 D; 22:1"
+  `|(?<![\\p{L}\\d])(Mt|Mk|Lk|J|Ac|Ro|Hb|Rv|Papias|[12]${SPACE}?Cl|Dg|B|I(?:Eph|Ro|Mg|Tr|Phld|Sm|Pol))(?![\\p{L}\\d.’'])`,
   "gu");
 const VERSE = "(\\d{1,3})(?:ff?|[a-e]{1,3}|[-–]\\d{1,3}[a-e]?)?";
 const MORE = new RegExp(`,${SPACE}*${VERSE}(?=${SPACE}*(?:[;,.()[\\]—=]|$|al\\.|v\\.l\\.|and${SPACE}\\d))(?!${SPACE}*[,.]\\d)(?![:.]\\d)`, "uy");

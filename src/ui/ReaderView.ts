@@ -19,8 +19,8 @@ export const VIEW_TYPE_READER = "catena-reader";
 export type ReaderState = { bookId: string; position?: string };
 export type ReaderSelection = { start: Location; end: Location; text: string; doc: Document; index: number; range: Range };
 
-/** Targets handed from openReader to a view that is still loading its book. */
-const pendingTargets = new Map<string, ReaderTarget>();
+/** Targets handed from openReader to a view that is still loading its book. By tab: several can load one book at once. */
+const pendingTargets = new WeakMap<WorkspaceLeaf, ReaderTarget>();
 
 /**
  * Location at the start of foliate's visible range. `lastLocation` carries no section index
@@ -113,7 +113,7 @@ export class ReaderView extends ItemView {
         this.titleToken++;
         this.readyPromise = this.loadBook(info, s.position);
       } else {
-        pendingTargets.delete(s.bookId);
+        pendingTargets.delete(this.leaf);
         this.showMessage(`Catena: unknown book "${s.bookId}".`);
       }
     }
@@ -218,14 +218,14 @@ export class ReaderView extends ItemView {
         afterDecorate: (index) => this.highlights?.raise(index),
       });
 
-      const target = pendingTargets.get(info.bookId);
-      pendingTargets.delete(info.bookId);
+      const target = pendingTargets.get(this.leaf);
+      pendingTargets.delete(this.leaf);
       const remembered = position ?? this.plugin.positions[info.bookId];
       if (target && (await this.goTo(target))) return;
       await view.init({ lastLocation: remembered, showTextStart: true });
     } catch (e) {
       console.error("Catena reader:", e);
-      pendingTargets.delete(info.bookId);
+      pendingTargets.delete(this.leaf);
       if (token === this.loadToken) this.showMessage(`Could not open ${info.epubPath}: ${(e as Error).message}`);
     }
   }
@@ -617,8 +617,8 @@ export async function openReader(
       }
     }
   }
-  if (target) pendingTargets.set(bookId, target);
   const leaf = workspace.getLeaf("tab");
+  if (target) pendingTargets.set(leaf, target);
   await leaf.setViewState({ type: VIEW_TYPE_READER, state: { bookId }, active: true });
   await workspace.revealLeaf(leaf);
   const v = leaf.view;
