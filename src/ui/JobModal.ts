@@ -13,6 +13,7 @@ import { jobDeps, setImportMethod } from "../jobs/setup";
 import { openVerse } from "./bibleNav";
 import { revealDictionaryPanel } from "./DictionaryPanel";
 import { openReader } from "./ReaderView";
+import { arrangeSidebar, firstSetup } from "./sidebar";
 
 export const OWN_BIBLES = "NASB 2020, ESV 2007, NKJV Study Bible";
 export const mb = (n: number) => `${Math.max(1, Math.round(n / 1e6))} MB`;
@@ -177,15 +178,21 @@ export abstract class JobModal extends Modal {
   protected startBible(plan: BiblePlan, resumed = false): Promise<void> {
     return this.runJob<Outcome>(
       plan.addOnly ? "Adding a translation" : "Setting up Catena",
-      (hooks) => runBibleJob(jobDeps(this.plugin), plan, {
-        ...hooks,
-        confirm: async (change) => {
-          if (resumed) return true;
-          const yes = await this.confirm(change);
-          if (yes) hooks.again();
-          return yes;
-        },
-      }),
+      async (hooks) => {
+        const first = await firstSetup(this.plugin, resumed);
+        const outcome = await runBibleJob(jobDeps(this.plugin), plan, {
+          ...hooks,
+          confirm: async (change) => {
+            if (resumed) return true;
+            const yes = await this.confirm(change);
+            if (yes) hooks.again();
+            return yes;
+          },
+        });
+        // the vault is ready either way: a sidebar that can't be arranged is no reason to say it failed
+        if (first) await arrangeSidebar(this.plugin, first, !!plan.greek && !outcome.greekError).catch(console.error);
+        return outcome;
+      },
       (o) => (plan.addOnly ? this.showTranslationAdded(o) : this.showReady(o)),
       (o) => `Catena: the ${o.label} is ready.`,
       (e) => this.showError(e, () => void this.startBible(plan), plan.bible.kind === "epub"

@@ -134,6 +134,7 @@
 - Choose a commentary as *My own Bible EPUB* → "not a Bible layout Catena knows", and the vault stays empty. A supported Bible works.
 - *Cancel* while it runs → no files in the vault.
 - A vault made with *Create new vault* → after setup, `Welcome.md` is the guide to Catena. With one word of it changed before setup → it is left alone.
+- The same new vault after setup with Greek → the right sidebar shows the verse panel, then the Word panel, then Obsidian's own tabs, also after a restart. A vault with a note of your own → the verse panel is added after the other tabs. Close the verse panel and restart → it stays closed.
 - Settings → *Default Bible* → another Bible → the question names the number of pages and the missing verses; *Cancel* changes nothing.
 - Type in a study page's Notes while the default Bible changes → nothing typed is lost.
 - Force quit Obsidian during "Writing to the vault" → the next start offers *Finish now*, and *Verify sources* then finds no problems.
