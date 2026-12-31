@@ -88,12 +88,12 @@ This folder is symlinked into the vault as `.obsidian/plugins/catena`. Build wit
 
 The plugin and importer share one version number; every import records it as `importer` in the book's `manifest.json`.
 
-1. `node scripts/version.mjs 0.2.0` sets the number everywhere. Commit it to `main`.
+1. `node scripts/version.mjs 0.2.0` sets the number everywhere. Merge it into `main` with a pull request.
 2. Run all tests on a computer with the library: GitHub skips the ones that need it.
 3. `git tag -a 0.2.0`, with the release notes as its message, then push the tag. `.github/workflows/release.yml` tests, builds and creates a **draft** release.
 4. Check the draft on GitHub and publish it.
 
-`test.yml` runs the tests on every push. The `berean-bible` release holds only the Bible file; mark it as a pre-release, so it is never taken for the newest plugin.
+`main` is protected: changes go in by pull request, and only when the tests (`test.yml`) pass. The `berean-bible` release holds only the Bible file; mark it as a pre-release, so it is never taken for the newest plugin.
 
 ## Reader tabs
 
